@@ -229,6 +229,33 @@ class LiveRunTests(unittest.TestCase):
 
             asyncio.run(asyncio.wait_for(go(), 10))
 
+    def test_report_open_dims_main_screen(self):
+        # user 2026-11-30: everything behind the success report is dimmed so the popup
+        # owns the attention; dismissing the popup removes the dim again
+        with tempfile.TemporaryDirectory() as d:
+            runner = GatedRunner()
+            app = make_app(d, runner=runner)
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await self._start_update(app, pilot)
+                    await _wait_started(runner)
+                    runner.release.set()
+                    await _wait_done(app)
+                    rep = app.screen
+                    assert isinstance(rep, scr.RunReportScreen), type(rep).__name__
+                    main = next(s for s in app.screen_stack if isinstance(s, scr.MainScreen))
+                    assert main.has_class("dimmed"), "main screen must carry the dimmed class"
+                    ol = main.query_one("#rows")
+                    assert ol.rich_style.dim, f"#rows must render dim, got {ol.rich_style!r}"
+                    await pilot.press("escape")
+                    await pilot.pause()
+                    assert isinstance(app.screen, scr.MainScreen)
+                    assert not main.has_class("dimmed"), "dim must be removed when the popup closes"
+                    assert not ol.rich_style.dim, f"#rows must render normal again, got {ol.rich_style!r}"
+
+            asyncio.run(asyncio.wait_for(go(), 10))
+
     def test_report_is_a_small_overlay_with_menu_visible_behind(self):
         # dogfood feedback 2026-11-25: the full-screen report looked like the menu
         # disappeared / the install was interrupted. The report must be a small
@@ -246,6 +273,9 @@ class LiveRunTests(unittest.TestCase):
                     await _wait_done(app)
                     rep = app.screen
                     assert isinstance(rep, scr.RunReportScreen), type(rep).__name__
+                    main = next(s for s in app.screen_stack if isinstance(s, scr.MainScreen))
+                    assert main.has_class("dimmed") and main.query_one("#rows").rich_style.dim, \
+                        "the menu behind the report is still rendered, but dimmed"
                     box = rep.query_one("#report-box")  # raises if there is no box
                     await pilot.pause(0.3)  # let layout settle
                     assert box.region.width < rep.size.width, \

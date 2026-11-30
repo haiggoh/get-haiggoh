@@ -90,6 +90,33 @@ Write three sentences connecting Phase 0 to the final outcome, then verify live:
 5. "New terminal" argv quoting: a command with spaces/quotes must stay one shell word
    (`shlex.join`) → Task 4 test with `["echo", "a b'c"]`-style argv.
 
+## Preflight notes (recorded 2026-11-30, session of plan author)
+
+The three sentences: this preflight hands Task 5 a green baseline and verified Textual facts; the
+final outcome is a shipped 0.13.0 whose dim/any-key/accordion behaviours are proven by
+failing-then-green tests; the ship runs through release via rtc-ship (user authorised "full
+/ship release", 2026-11-30 20:39 CET).
+
+1. Branch positions (verified live): worktree `feat/tui-report-dim-accordion-menu`, 0 dirty;
+   canonical checkout `main`.
+2. Baseline gate on the branch (both halves of rtc-ship.json test_cmd):
+   half 1 `pytest -q -n auto tests -p no:cacheprovider` → **369 passed, 4 skipped, EXIT1:0** —
+   the 4 skips are `tests/tui/*` modules' `importorskip("textual")` under the non-venv pytest
+   (pre-existing by design; half 2 runs them for real);
+   half 2 `GET_HAIGGOH_REQUIRE_TEXTUAL=1 tui-venv python -m pytest -q -rs tests/tui` →
+   **210 passed, 0 skipped, EXIT2:0**.
+3. Textual facts (venv 3.7.1, verified live):
+   (a) `Screen.dimmed { text-style: dim; }` DOES reach OptionList rendered option strips
+   (probe: strip styles "bold dim …" after class toggle) even though children's
+   `styles.text_style` reads `none` — tests must assert the class plus rendered output
+   (`rich_style` / `render_line` strips), never `styles.text_style`;
+   (b) handler names: `on_screen_suspend` / `on_screen_resume` (`events.*.handler_name` printout);
+   (c) `App._check_bindings(key, priority=True)` walks `reversed(self.screen._binding_chain)` —
+   the CURRENT screen's chain only — and the non-priority pass uses `_modal_binding_chain`
+   (truncated at the last modal), so MainScreen's priority arrows cannot swallow keys while
+   RunReportScreen is current; the `on_key` catch-all alone is sufficient (Task 3's
+   priority-binding contingency is not needed).
+
 ## Tasks
 
 ### Task 1: Phase 0 preflight (read-only receipts)

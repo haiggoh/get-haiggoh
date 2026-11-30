@@ -140,6 +140,13 @@ class MainScreen(Screen):
                     "esc or Abort back · q quit")
         return f"{keys} · get-haiggoh {app.version}"
 
+    def on_screen_suspend(self):
+        # user 2026-11-30: a popup (report etc.) owns the attention — dim the menu behind it
+        self.set_class(True, "dimmed")
+
+    def on_screen_resume(self):
+        self.set_class(False, "dimmed")
+
     def on_mount(self):
         self._frame = 0
         self._frames = spinner_frames()
