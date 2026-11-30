@@ -25,6 +25,75 @@ from .routes import SELF_NAME
 from .runstate import EMOJI, spinner_frames
 
 
+# ---- pointing-hand pointer over clickables --------------------------------------------
+# User 2026-11-30: "I often don't notice I can click a button with the mouse." Terminals that
+# speak OSC 22 (Ghostty, kitty, foot, …) show a pointing hand when the app asks for one; Apple
+# Terminal ignores the sequence silently (verified by hand 2026-11-30: no finger, no stray
+# characters), so the cyan hover colour stays the cue there.
+#
+# Textual >= 7.4 does this natively (CSS `pointer`), but the pinned Textual 3.7.1 does not —
+# so the App emits it itself. In 3.7.1 MouseMove, Enter and Leave all BUBBLE to the App, after
+# the widget under the mouse has updated its own hover state, so one App-level handler sees
+# every move. The hand appears only where a click really does something: a Button that is not
+# disabled, or an OptionList row that is enabled and that the list itself calls clickable
+# (`pointer_for_option`, e.g. a row with no menu is not a link). Leaving the clickables, the
+# window, or the app (Unmount runs before the driver closes) restores the normal pointer, so a
+# finger never sticks in the shell afterwards.
+
+OSC22 = "\x1b]22;{}\x07"  # kitty pointer-shape protocol; BEL terminator as Textual 8 uses
+
+
+def wants_pointer(widget) -> bool:
+    """True when a click on `widget` (the widget under the mouse) would do something."""
+    node = widget
+    while node is not None:
+        if getattr(node, "disabled", False):
+            return False
+        if isinstance(node, Button):
+            return True
+        if isinstance(node, OptionList):
+            idx = node._mouse_hovering_over  # private in 3.7.1; pinned by tests/tui
+            if idx is None or not 0 <= idx < node.option_count:
+                return False
+            option = node.get_option_at_index(idx)
+            if option.disabled:
+                return False
+            check = getattr(node, "pointer_for_option", None)
+            return True if check is None else bool(check(option))
+        node = node.parent
+    return False
+
+
+class PointerShapeMixin:
+    """Mix into the App (before `App` in the bases). Tracks the shape it last sent so the
+    terminal gets one escape per change, never one per mouse move."""
+
+    pointer_shape = "default"
+
+    def sync_pointer(self) -> None:
+        over = self.mouse_over
+        self._send_pointer("pointer" if over is not None and wants_pointer(over) else "default")
+
+    def _send_pointer(self, shape: str) -> None:
+        if shape == self.pointer_shape:
+            return
+        self.pointer_shape = shape
+        if self._driver is not None:
+            self._driver.write(OSC22.format(shape))
+
+    def on_mouse_move(self, event) -> None:
+        self.sync_pointer()
+
+    def on_enter(self, event) -> None:
+        self.sync_pointer()
+
+    def on_leave(self, event) -> None:
+        self.sync_pointer()
+
+    def on_unmount(self, event) -> None:
+        self._send_pointer("default")
+
+
 class HoverOptionList(OptionList):
     """OptionList that reports which row the mouse is over, so the info box follows the
     pointer as well as the keyboard highlight.
@@ -42,6 +111,13 @@ class HoverOptionList(OptionList):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self.nonlink_ids: set[str] = set()
+
+    def pointer_for_option(self, option) -> bool:
+        """The finger only where a click acts: not on a row with no menu (nonlink), and not
+        on the inert rows while a live run is going (B5: only quit still works)."""
+        if option.id in self.nonlink_ids:
+            return False
+        return not (getattr(self.app, "run_active", False) and option.id != "action:quit")
 
     def _on_mouse_move(self, event):
         before = self._mouse_hovering_over
