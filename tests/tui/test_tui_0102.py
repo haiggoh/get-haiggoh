@@ -209,6 +209,10 @@ class ResolveTests(unittest.TestCase):
                                           if o.id == "mac-claude-migration")
                     await pilot.press("enter")
                     await pilot.pause()
+                    ids = [o.id for o in ol.options]
+                    ol.highlighted = ids.index("sub:mac-claude-migration:launch")
+                    await pilot.press("enter")  # the launch sub-option (2026-11-30)
+                    await pilot.pause()
                     return type(app.screen).__name__
             self.assertEqual(run(go()), "MainScreen")
             self.assertTrue(any("nope" in n for n in notes), notes)
@@ -275,6 +279,10 @@ class AppMenuTests(unittest.TestCase):
                     ol = app.screen.query_one("#rows")
                     ol.highlighted = next(i for i, o in enumerate(ol.options) if o.id == "human-shell")
                     await pilot.press("enter")
+                    await pilot.pause()
+                    ids = [o.id for o in ol.options]
+                    ol.highlighted = ids.index("sub:human-shell:launch")
+                    await pilot.press("enter")  # the launch sub-option (2026-11-30)
                     await pilot.pause()
                     return type(app.screen).__name__
             self.assertEqual(run(go()), "MainScreen")

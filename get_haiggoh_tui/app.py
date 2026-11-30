@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import time
 from pathlib import Path
 
@@ -87,6 +88,14 @@ def strip_leading_emoji(text: str) -> str:
     return rest if i and rest else text
 
 
+def new_terminal_argv(argv: list[str]) -> list[str]:
+    """osascript argv that runs `argv` in a NEW Terminal.app window. shlex.join keeps it
+    one shell command; backslash and double-quote are escaped for the AppleScript literal."""
+    shell = shlex.join(argv).replace("\\", "\\\\").replace('"', '\\"')
+    return ["osascript", "-e", 'tell application "Terminal" to activate',
+            "-e", f'tell application "Terminal" to do script "{shell}"']
+
+
 class GetHaiggohApp(App):
     """CSL-style TUI listing every haiggoh plugin and related tool."""
 
@@ -95,7 +104,7 @@ class GetHaiggohApp(App):
     def __init__(self, rows_loader=build_rows, runner=run_steps, state_path=None,
                  pending_path=None, brew_present=None, resume=False, menu_for=menu_for,
                  legacy_runner=None, installer_runner=None, verify_installed=None,
-                 execv=None, suspend_fn=None, reread_one=None):
+                 execv=None, suspend_fn=None, reread_one=None, term_opener=None):
         # CSL's current look (session_picker.py R5): textual-ansi theme + ANSI colours, so
         # no painted background — the terminal's own light/dark theme shows through
         # driver_class MUST go through __init__: Textual's App.__init__ assigns
@@ -143,6 +152,9 @@ class GetHaiggohApp(App):
         self.mode: str | None = None
         # app rows launch through `open` (own window); tests replace this
         self.app_opener = lambda argv: __import__("subprocess").run(argv, check=False)
+        # "start in a new terminal" accordion option; tests replace this
+        self.term_opener = term_opener or (
+            lambda argv: __import__("subprocess").run(new_terminal_argv(argv), check=False))
 
     # --- lifecycle ---------------------------------------------------------
     def on_mount(self):

@@ -322,6 +322,23 @@ failing-then-green tests; the ship runs through release via rtc-ship (user autho
 
 ## Milestone QC (mandatory — CLAUDE.md playbook Playbook-milestone-qc-offload-test-proof)
 
+- **M1 receipt (after Task 3):** out-of-family dispatch (Laguna S 2.1 local, poolside family,
+  avoid_family=mistral) on the 145-line feature-A diff → VERDICT: CHANGES REQUESTED with 10
+  findings; triage: #1 (suspend/resume are app-level) DISPROVEN by venv source
+  (app.py:2473 posts ScreenSuspend to the screen) + the mutation-red test; #2 (stop() leaks to
+  app bindings) DISPROVEN by the any-key test catching the exact leak ("x"→uninstall mode)
+  before the fix and passing after; #4/#6 (dim may not reach rendered text) ANSWERED by
+  adding a rendered-strip assertion (`render_line(0)` strips carry "dim") to the dim test;
+  #5 comment wording fixed; #3/#7/#8/#9/#10 not applicable or speculative (single UI thread;
+  test change was the deliberate contract change; bindings still work — tested). Receipts:
+  TUI suite 212 passed/0 skipped EXIT:0 (after strip-assertion strengthening: same suite
+  green), mutation red checks done in-task.
+- **M2 receipt (after Task 4):** second dispatch is folded into the final whole-branch review
+  (Task 6) since the accordion and feature A ship as one branch; receipts: TUI suite
+  222 passed/0 skipped EXIT:0; full suite 369 passed/4 skipped (pre-existing importorskip
+  under non-venv pytest) EXIT1:0; mutations: direct-open restore → 7 accordion tests RED;
+  newterm disabled → term_opener test RED; both restored green.
+
 At each named milestone, run ONE out-of-family stateless dispatch (free lane, $0) reviewing the
 diff so far — `python3 ~/.claude/plugins/cache/haiggoh/free-agents/0.67.2/bin/free-agent-tool.py`
 with `{"prompt": ..., "files": [changed paths], "role": "validator", "avoid_family":

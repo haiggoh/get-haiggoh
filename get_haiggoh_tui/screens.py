@@ -20,7 +20,7 @@ from textual.widgets.option_list import Option
 from rich.text import Text
 
 from .brew_gate import BUTTONS, INSTALL_ARGV, decline_lines, notice_text
-from .menuspec import actions_with_back, build_argv
+from .menuspec import actions_with_back, build_argv, resolve_argv
 from .routes import SELF_NAME
 from .runstate import EMOJI, spinner_frames
 
@@ -134,7 +134,7 @@ class MainScreen(Screen):
     def _hint(self):
         app = self.app
         if app.mode is None:
-            keys = "↑↓ move · enter open · u update · i install · x uninstall · q quit"
+            keys = "↑↓ move · enter menu · u update · i install · x uninstall · q quit"
         else:
             keys = (f"space tick · a all · n none · enter or {app.mode[0]} run {app.mode} · "
                     "esc or Abort back · q quit")
@@ -184,6 +184,8 @@ class MainScreen(Screen):
 
     def apply_mode(self):
         app = self.app
+        self.expanded = None  # a mode change collapses any open submenu
+        self._expanded_payload = None
         self.query_one("#subtitle", Static).update(_MODE_TITLE[app.mode])
         self.query_one("#hint", Static).update(self._hint())
         for bid in ("#btn-all", "#btn-none", "#btn-abort"):
@@ -223,6 +225,8 @@ class MainScreen(Screen):
                     options.append(Option(row_label(r, r.name in app.ticks, app.mode, eligible,
                                                     deco=deco),
                                           id=r.name, disabled=not eligible))
+                    if not app.run_active and self.expanded == r.name:
+                        options.extend(self._sub_options(r))
         # actions after the repos, in their own group — CSL renders them "  Q) Quit"
         # (session_picker.py:1737); quit is one in every mode (user 2026-11-09)
         options.append(Option("", id="gap:actions", disabled=True))
@@ -250,7 +254,11 @@ class MainScreen(Screen):
         if index < 0 or index >= ol.option_count:
             return None
         oid = ol.get_option_at_index(index).id
-        if not oid or oid.startswith("section:"):
+        if not oid:
+            return None
+        if str(oid).startswith("sub:"):  # a sub-option shows its parent row's info
+            oid = str(oid).split(":", 2)[1]
+        if str(oid).startswith("section:"):
             return None
         return next((r for r in self.app.rows if r.name == oid), None)
 
@@ -278,6 +286,10 @@ class MainScreen(Screen):
         if event.option.id == "action:quit":
             self.action_quit()
             return
+        oid = str(event.option.id or "")
+        if oid.startswith("sub:"):
+            self._run_sub(oid)  # during a run there are no sub options (rebuild_rows skips them)
+            return
         if self.app.mode:
             self._run_mode()
         else:
@@ -293,6 +305,9 @@ class MainScreen(Screen):
     def action_back(self):
         if self.app.run_active:
             self.app.on_run_escape()  # Esc during a run opens the cancel flow
+            return
+        if not self.app.mode and self.expanded:
+            self._collapse()  # Esc closes the open submenu first (browse mode)
             return
         if self.app.mode:
             self.app.leave_mode()
@@ -359,14 +374,86 @@ class MainScreen(Screen):
     def action_uninstall(self):
         self._mode_key("uninstall")
 
+    expanded: str | None = None
+    _expanded_payload: tuple | None = None  # (row name, menu kind, payload) at expansion time
+
     def action_open(self):
+        # user 2026-11-30: enter on a link row EXPANDS its accordion submenu (install /
+        # update / launch / new terminal) instead of opening the menu directly
         app = self.app
-        ol = self.query_one("#rows", HoverOptionList)
-        idx = ol.highlighted
-        row = self._row_at(idx)
+        row = self._row_at(self.query_one("#rows", HoverOptionList).highlighted)
         if not row or not row.menu:
             return  # not a link: enter does nothing (its hover look already says so)
-        kind, payload = app.menu_for(row)
+        if self.expanded == row.name:
+            self._collapse()
+            return
+        kind, payload = app.menu_for(row)  # probed once per expansion, never per repaint
+        if not self._sub_keys(row, kind):
+            if kind == "missing":
+                app.notify(str(payload), severity="warning")
+            return  # nothing actionable to offer (e.g. dead command on a current row)
+        self.expanded = row.name
+        self._expanded_payload = (row.name, kind, payload)
+        self.rebuild_rows()
+
+    def _collapse(self):
+        ol = self.query_one("#rows", HoverOptionList)
+        if self.expanded:
+            ids = [o.id for o in ol.options]
+            if self.expanded in ids:
+                ol.highlighted = ids.index(self.expanded)  # land back on the parent row
+        self.expanded = None
+        self._expanded_payload = None
+        self.rebuild_rows()
+
+    @staticmethod
+    def _sub_keys(r, kind):
+        keys = []
+        if r.status == "missing":
+            keys.append(("install", "install"))
+        elif r.status == "outdated":
+            keys.append(("update", "update"))
+        if kind in ("spec", "app", "legacy"):
+            keys.append(("launch", "launch in this window"))
+        if kind in ("spec", "legacy"):  # a .app is not a terminal command
+            keys.append(("newterm", "start in a new terminal"))
+        return keys
+
+    def _sub_options(self, r):
+        _name, kind, _payload = self._expanded_payload or (None, None, None)
+        return [Option(Text(f"   ▸ {label}"), id=f"sub:{r.name}:{key}")
+                for key, label in self._sub_keys(r, kind)]
+
+    def _run_sub(self, oid: str):
+        app = self.app
+        _prefix, name, key = oid.split(":", 2)
+        row = next((r for r in app.rows if r.name == name), None)
+        if row is None:
+            return
+        kind, payload = (self._expanded_payload or (None, None, None))[1:]
+        self._collapse()
+        if key in ("install", "update"):
+            app.ticks = {name}
+            app.run_op(key)
+            return
+        if key == "launch":
+            self._launch(row, kind, payload)
+        elif key == "newterm":
+            argv = resolve_argv(row, list(row.menu.get("argv") or []))
+            if argv is None:
+                raw = (row.menu.get("argv") or [""])[0]
+                app.notify(f"{row.name}: can't find {raw} on PATH or in the installed plugin",
+                           severity="warning")
+                return
+            try:
+                app.term_opener(argv)
+            except OSError as exc:
+                app.notify(f"Couldn't open a new terminal for {row.name}: {exc.strerror or exc}",
+                           severity="error")
+
+    def _launch(self, row, kind, payload):
+        """The old direct-open behaviour, now reached via the 'launch' sub-option."""
+        app = self.app
         if kind == "spec":
             app.push_screen(ItemMenuScreen(row, payload))
         elif kind == "app":
@@ -375,8 +462,6 @@ class MainScreen(Screen):
                 app.notify(f"Opening {os.path.basename(payload[-1])[:-4]}…")
             except OSError as exc:
                 app.notify(f"Couldn't open {payload[-1]}: {exc.strerror or exc}", severity="error")
-        elif kind == "missing":
-            app.notify(str(payload), severity="warning")
         elif kind == "legacy":
             failed = None
             with app.suspend_fn():
@@ -389,7 +474,10 @@ class MainScreen(Screen):
                     failed = f"Couldn't open {payload[0]}: {exc.strerror or exc}"
             if failed:
                 app.notify(failed, severity="error")
-            ol.highlighted = idx  # return to the same highlighted row
+            ol = self.query_one("#rows", HoverOptionList)
+            ids = [o.id for o in ol.options]
+            if row.name in ids:
+                ol.highlighted = ids.index(row.name)  # return to the same highlighted row
 
     def action_quit(self):
         if self.app.run_active:

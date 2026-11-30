@@ -9,6 +9,7 @@ import asyncio
 import json
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -46,6 +47,15 @@ HUMAN_SHELL = {"name": "human-shell", "repo": "haiggoh/human-shell",
 SPEC = json.loads((ROOT / "tests" / "tui" / "fixtures" / "menu-spec-valid.json").read_text())
 
 
+def _ids(ol):
+    return [o.id for o in ol.options]
+
+
+def _menu_row(name, status="current"):
+    return row(name, status, menu={"argv": [name + "-cmd"], "spec_min_version": None,
+                                   "return_to_min_version": None})
+
+
 def make_rows():
     return [
         row("get-haiggoh", "current", installed="0.9.4", latest="0.9.4", mark="👨🏻‍💻", adds="manager"),
@@ -74,7 +84,8 @@ class FakeRunner:
 
 def make_app(tmp, rows=None, brew_present=True, menu_for=None, legacy_runner=None,
              installer_runner=None, verify_installed=None, execv=None, runner=None,
-             resume=False, suspend_fn=None, rows_loader=None, reread_one=None):
+             resume=False, suspend_fn=None, rows_loader=None, reread_one=None,
+             term_opener=None):
     return GetHaiggohApp(
         rows_loader=rows_loader or (lambda cached: (rows if rows is not None else make_rows())),
         runner=runner or FakeRunner(),
@@ -89,6 +100,7 @@ def make_app(tmp, rows=None, brew_present=True, menu_for=None, legacy_runner=Non
         execv=execv,
         suspend_fn=suspend_fn,
         reread_one=reread_one,
+        term_opener=term_opener,
     )
 
 
@@ -344,8 +356,14 @@ class PilotTests(unittest.TestCase):
                     ol.highlighted = idx
                     await pilot.press("enter")
                     await pilot.pause()
-                    return ran, ol.highlighted, idx
-            ran, hl, idx = run(go())
+                    ids = [o.id for o in ol.options]
+                    expanded = "sub:mac-claude-migration:launch" in ids
+                    ol.highlighted = ids.index("sub:mac-claude-migration:launch")
+                    await pilot.press("enter")  # the launch sub-option
+                    await pilot.pause()
+                    return ran, ol.highlighted, idx, expanded
+            ran, hl, idx, expanded = run(go())
+            self.assertTrue(expanded, "2026-11-30: enter expands instead of opening directly")
             self.assertEqual(ran, [["./backup.sh"]])
             self.assertTrue(suspended, "legacy hand-off must run under App.suspend()")
             self.assertEqual(hl, idx, "return to the same highlighted row")
@@ -363,10 +381,230 @@ class PilotTests(unittest.TestCase):
                     ol.highlighted = idx
                     await pilot.press("enter")
                     await pilot.pause()
-                    return app.screen
-            screen = run(go())
+                    ids = [o.id for o in ol.options]
+                    expanded = "sub:mac-claude-migration:launch" in ids
+                    ol.highlighted = ids.index("sub:mac-claude-migration:launch")
+                    await pilot.press("enter")  # the launch sub-option
+                    await pilot.pause()
+                    return app.screen, expanded
+            screen, expanded = run(go())
+            self.assertTrue(expanded, "2026-11-30: enter expands instead of opening directly")
             self.assertIsInstance(screen, scr.ItemMenuScreen)
             self.assertEqual(screen.actions[-1]["label"], BACK_LABEL)
+
+
+    def test_enter_expands_conditional_accordion(self):
+        # user 2026-11-30: enter expands a harmonica submenu instead of opening directly;
+        # the options follow the row's state
+        with tempfile.TemporaryDirectory() as d:
+            rows = [_menu_row("sup", "outdated"), _menu_row("ctl", "missing"),
+                    row("appy", "current", menu={"app": "SomeApp"}),
+                    _menu_row("ghost")]  # current + dead command -> no submenu
+            kinds = {"sup": ("legacy", ["sup-cmd"]),
+                     "ctl": ("missing", "ctl-cmd not found"),
+                     "appy": ("app", ["/usr/bin/open", "/Applications/SomeApp.app"]),
+                     "ghost": ("missing", "ghost-cmd not found")}
+            app = make_app(d, rows=rows,
+                           menu_for=lambda r: kinds.get(r.name, ("none", None)))
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    ol = app.screen.query_one("#rows")
+                    out = {}
+                    for name in ("sup", "ctl", "appy", "ghost"):
+                        ol.highlighted = _ids(ol).index(name)
+                        await pilot.press("enter")
+                        await pilot.pause()
+                        out[name] = [i for i in _ids(ol) if i and i.startswith(f"sub:{name}:")]
+                    return out
+            subs = run(go())
+            self.assertEqual(subs["sup"], ["sub:sup:update", "sub:sup:launch", "sub:sup:newterm"])
+            self.assertEqual(subs["ctl"], ["sub:ctl:install"])
+            self.assertEqual(subs["appy"], ["sub:appy:launch"])
+            self.assertEqual(subs["ghost"], [], "current row with dead command: no submenu")
+
+    def test_enter_toggles_and_second_row_collapses_first(self):
+        with tempfile.TemporaryDirectory() as d:
+            rows = [_menu_row("sup"), _menu_row("way2")]
+            app = make_app(d, rows=rows,
+                           menu_for=lambda r: ("legacy", [r.name + "-cmd"]) if r.menu else ("none", None))
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    ol = app.screen.query_one("#rows")
+                    ol.highlighted = _ids(ol).index("sup")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    first = [i for i in _ids(ol) if i and i.startswith("sub:")]
+                    ol.highlighted = _ids(ol).index("way2")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    second = [i for i in _ids(ol) if i and i.startswith("sub:")]
+                    await pilot.press("enter")  # toggle way2 off again
+                    await pilot.pause()
+                    third = [i for i in _ids(ol) if i and i.startswith("sub:")]
+                    return first, second, third
+            first, second, third = run(go())
+            self.assertEqual(first, ["sub:sup:launch", "sub:sup:newterm"])  # current status
+            self.assertEqual(second, ["sub:way2:launch", "sub:way2:newterm"])
+            self.assertEqual(third, [], "enter on the expanded row collapses it")
+
+    def test_esc_collapses_and_mode_clears_expansion(self):
+        with tempfile.TemporaryDirectory() as d:
+            app = make_app(d, rows=[_menu_row("sup")],
+                           menu_for=lambda r: ("legacy", ["sup-cmd"]) if r.name == "sup" else ("none", None))
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    ol = app.screen.query_one("#rows")
+                    ol.highlighted = _ids(ol).index("sup")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    assert any(i and i.startswith("sub:") for i in _ids(ol))
+                    await pilot.press("escape")
+                    await pilot.pause()
+                    after_esc = [i for i in _ids(ol) if i and i.startswith("sub:")]
+                    await pilot.press("enter")
+                    await pilot.pause()  # expand again
+                    await pilot.press("u")  # enter update mode
+                    await pilot.pause()
+                    after_mode = [i for i in _ids(ol) if i and i.startswith("sub:")]
+                    return after_esc, after_mode
+            after_esc, after_mode = run(go())
+            self.assertEqual(after_esc, [], "escape collapses the submenu in browse mode")
+            self.assertEqual(after_mode, [], "entering a mode clears the expansion")
+
+    def test_sub_install_runs_that_row(self):
+        with tempfile.TemporaryDirectory() as d:
+            runner = FakeRunner()
+            app = make_app(d, rows=[_menu_row("ctl", "missing")], runner=runner,
+                           menu_for=lambda r: ("missing", "ctl-cmd not found"))
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    ol = app.screen.query_one("#rows")
+                    ol.highlighted = _ids(ol).index("ctl")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    ol.highlighted = _ids(ol).index("sub:ctl:install")
+                    await pilot.press("enter")
+                    t0 = time.monotonic()
+                    while app.run_active and time.monotonic() - t0 < 5:
+                        await asyncio.sleep(0.02)
+                    await pilot.pause()
+                    return runner.calls
+            self.assertEqual(run(go()), [["ctl"]], "install sub-option runs exactly that row")
+
+    def test_sub_launch_spec_pushes_item_menu(self):
+        with tempfile.TemporaryDirectory() as d:
+            app = make_app(d, rows=[_menu_row("sup")],
+                           menu_for=lambda r: ("spec", SPEC) if r.name == "sup" else ("none", None))
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    ol = app.screen.query_one("#rows")
+                    ol.highlighted = _ids(ol).index("sup")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    ol.highlighted = _ids(ol).index("sub:sup:launch")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    return app.screen
+            self.assertIsInstance(run(go()), scr.ItemMenuScreen)
+
+    def test_sub_launch_app_opens_app(self):
+        with tempfile.TemporaryDirectory() as d:
+            app = make_app(d, rows=[row("appy", "current", menu={"app": "SomeApp"})],
+                           menu_for=lambda r: ("app", ["/usr/bin/open", "/Applications/SomeApp.app"]))
+            opened = []
+            app.app_opener = lambda argv: opened.append(list(argv))
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    ol = app.screen.query_one("#rows")
+                    ol.highlighted = _ids(ol).index("appy")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    ol.highlighted = _ids(ol).index("sub:appy:launch")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    return opened
+            self.assertEqual(run(go()), [["/usr/bin/open", "/Applications/SomeApp.app"]])
+
+    def test_sub_newterm_calls_term_opener(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = row("sup", "current",
+                    menu={"argv": ["echo", "hi there"], "spec_min_version": None,
+                          "return_to_min_version": None})
+            opened = []
+            app = make_app(d, rows=[r], menu_for=lambda r: ("legacy", ["sup-cmd"]),
+                           term_opener=lambda argv: opened.append(list(argv)))
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    ol = app.screen.query_one("#rows")
+                    ol.highlighted = _ids(ol).index("sup")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    ol.highlighted = _ids(ol).index("sub:sup:newterm")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    return opened, type(app.screen).__name__
+            opened, screen_name = run(go())
+            self.assertEqual(len(opened), 1)
+            self.assertTrue(opened[0][0].endswith("echo"), opened)
+            self.assertEqual(opened[0][1:], ["hi there"])
+            self.assertEqual(screen_name, "MainScreen", "stays in the TUI after launching")
+
+    def test_new_terminal_argv_escapes(self):
+        # the shell command stays one AppleScript string literal even with quotes/spaces
+        from get_haiggoh_tui.app import new_terminal_argv
+        argv = new_terminal_argv(["echo", "a b'c"])
+        self.assertEqual(argv[0], "osascript")
+        self.assertEqual(argv[-1],
+                         'tell application "Terminal" to do script "echo \'a b\'\\\"\'\\\"\'c\'"')
+
+    def test_no_sub_options_during_run(self):
+        from tests.tui.live_rig import GatedRunner
+        with tempfile.TemporaryDirectory() as d:
+            runner = GatedRunner()
+            app = make_app(d, rows=[_menu_row("sup", "outdated")], runner=runner,
+                           menu_for=lambda r: ("legacy", ["sup-cmd"]))
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    await pilot.press("u")
+                    await pilot.pause()
+                    await pilot.press("u")  # run starts
+                    t0 = time.monotonic()
+                    while not runner.started.is_set() and time.monotonic() - t0 < 5:
+                        await asyncio.sleep(0.02)
+                    ol = app.screen.query_one("#rows")
+                    ol.highlighted = _ids(ol).index("sup")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    subs = [i for i in _ids(ol) if i and i.startswith("sub:")]
+                    runner.release.set()
+                    return subs
+            self.assertEqual(run(go()), [], "no accordion while a run is live (B5)")
+
+    def test_hint_mentions_menu(self):
+        with tempfile.TemporaryDirectory() as d:
+            app = make_app(d)
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    return str(app.screen.query_one("#hint").renderable)
+            self.assertIn("enter menu", run(go()))
 
 
 class DesignTests(unittest.TestCase):
