@@ -639,6 +639,7 @@ class RunReportScreen(ModalScreen):
         self.op = op
         self.results = list(results)
         self.error = error
+        self._dismissed = False
 
     def compose(self):
         k = sum(1 for r in self.results if r.ok)
@@ -669,7 +670,17 @@ class RunReportScreen(ModalScreen):
         return "\n".join(lines)
 
     def action_dismiss(self):
+        if self._dismissed:
+            return  # a binding (enter/escape) and on_key can both see one keypress
+        self._dismissed = True
         self.dismiss()
+
+    def on_key(self, event) -> None:
+        # user 2026-11-30: any key confirms the report — Done/enter/escape already do.
+        # stop() keeps the key from leaking to the screen below's bindings after the pop
+        # (measured: without it, "x" dismissed the report AND entered uninstall mode)
+        event.stop()
+        self.action_dismiss()
 
     @on(Button.Pressed, "#btn-done")
     def _d(self):

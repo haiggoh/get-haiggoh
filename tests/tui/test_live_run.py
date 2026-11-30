@@ -256,6 +256,39 @@ class LiveRunTests(unittest.TestCase):
 
             asyncio.run(asyncio.wait_for(go(), 10))
 
+    def test_report_any_key_dismisses(self):
+        # user 2026-11-30: ANY key confirms the report popup, not only Done/enter/escape
+        with tempfile.TemporaryDirectory() as d:
+            runner = GatedRunner()
+            app = make_app(d, runner=runner)
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await self._start_update(app, pilot)
+                    await _wait_started(runner)
+                    runner.release.set()
+                    await _wait_done(app)
+                    assert isinstance(app.screen, scr.RunReportScreen)
+                    await pilot.press("escape")  # dismiss the run's own report first
+                    await pilot.pause()
+                    assert isinstance(app.screen, scr.MainScreen), type(app.screen).__name__
+                    for key in ["x", "1", " ", "a", "up", "down", "enter", "escape"]:
+                        app.push_screen(scr.RunReportScreen("update", []))
+                        await pilot.pause()
+                        await pilot.press(key)
+                        await pilot.pause()
+                        assert isinstance(app.screen, scr.MainScreen), \
+                            f"key {key!r} must dismiss the report"
+                        assert not any(isinstance(s, scr.RunReportScreen) for s in app.screen_stack), \
+                            "exactly one screen popped per keypress (stack: the default screen + MainScreen)"
+                    ol = app.screen.query_one("#rows")
+                    before = ol.highlighted
+                    await pilot.press("down")
+                    await pilot.pause()
+                    assert ol.highlighted != before, "list still answers keys afterwards"
+
+            asyncio.run(asyncio.wait_for(go(), 15))
+
     def test_report_is_a_small_overlay_with_menu_visible_behind(self):
         # dogfood feedback 2026-11-25: the full-screen report looked like the menu
         # disappeared / the install was interrupted. The report must be a small
