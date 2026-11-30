@@ -455,6 +455,9 @@ class MainScreen(Screen):
             except OSError as exc:
                 app.notify(f"Couldn't open a new terminal for {row.name}: {exc.strerror or exc}",
                            severity="error")
+            except subprocess.CalledProcessError as exc:
+                app.notify(f"Couldn't open a new terminal for {row.name}: osascript exited {exc.returncode}",
+                           severity="error")
 
     def _launch(self, row, kind, payload):
         """The old direct-open behaviour, now reached via the 'launch' sub-option."""

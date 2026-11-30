@@ -623,6 +623,35 @@ class PilotTests(unittest.TestCase):
                     return ran
             self.assertEqual(run(go()), [["weird-cmd"]])
 
+    def test_newterm_failure_notifies_not_silent(self):
+        # a failing osascript must surface as a notice, never a silently missing Terminal
+        import subprocess as sp
+        with tempfile.TemporaryDirectory() as d:
+            notes = []
+            r = row("sup", "current",
+                    menu={"argv": ["echo", "x"], "spec_min_version": None,
+                          "return_to_min_version": None})
+
+            def boom(argv):
+                raise sp.CalledProcessError(1, argv)
+            app = make_app(d, rows=[r], menu_for=lambda r: ("legacy", ["sup-cmd"]),
+                           term_opener=boom)
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    app.notify = lambda msg, **kw: notes.append(str(msg))
+                    ol = app.screen.query_one("#rows")
+                    ol.highlighted = _ids(ol).index("sup")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    ol.highlighted = _ids(ol).index("sub:sup:newterm")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    return type(app.screen).__name__
+            self.assertEqual(run(go()), "MainScreen")
+            self.assertTrue(any("osascript exited 1" in n for n in notes), notes)
+
     def test_hint_mentions_menu(self):
         with tempfile.TemporaryDirectory() as d:
             app = make_app(d)

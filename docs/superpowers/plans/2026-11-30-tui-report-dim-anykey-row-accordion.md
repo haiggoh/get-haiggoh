@@ -360,6 +360,23 @@ its counts, pasted into Preflight notes.
 - **M2** after Task 4 (Feature B complete: accordion).
 - **M3** after Task 5 (bump + gate green + pushed/shipped).
 
+## Whole-branch review receipt (Task 6 Step 1, code-review fork on the branch tip)
+
+Reviewer: `/code-review` fork (this session's model, 111k tokens, ran the suites itself:
+232 passed/1 skipped in its ad-hoc selection). Verdict: no important bugs — the real ones
+were already fixed in `089adeb`. Nits triaged:
+- FIXED: `portable/PORTABLE-BUILD.json` `source_commit` pointed at the pre-bump tree —
+  re-ran `scripts/build-portable.py` at HEAD (`971cc51`), provenance now matches content.
+- FIXED: a failing osascript used to fail silently (`check=False`) — default `term_opener`
+  now `check=True` and `_run_sub` catches `CalledProcessError` with an "osascript exited N"
+  notice; pinned by `test_newterm_failure_notifies_not_silent`.
+- ACCEPTED AS INTENDED: `on_key` stopping every key means ctrl+q dismisses the report
+  instead of quitting — that IS the requested "any key confirms" behavior.
+- PRE-EXISTING, NO ACTION: `tests/test_portable.py` skips under the bare tui-venv python
+  (no pyyaml there) — but the real gate runs it in the pipx half where pyyaml exists, so
+  the gate never sees that skip (verified: the 4 skips in half 1 are exactly the four
+  TUI importorskips).
+
 ## Side-effect classification
 - Tests: fully faked (rows_loader, runner, menu_for, legacy_runner, installer_runner,
   suspend_fn, term_opener) — no network, no real brew/claude/osascript, no writes outside

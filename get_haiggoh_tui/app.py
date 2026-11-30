@@ -152,9 +152,11 @@ class GetHaiggohApp(App):
         self.mode: str | None = None
         # app rows launch through `open` (own window); tests replace this
         self.app_opener = lambda argv: __import__("subprocess").run(argv, check=False)
-        # "start in a new terminal" accordion option; tests replace this
+        # "start in a new terminal" accordion option; tests replace this. check=True so a
+        # failed osascript raises instead of failing silently (a broken AppleScript literal
+        # must surface as a notice, not a missing Terminal window)
         self.term_opener = term_opener or (
-            lambda argv: __import__("subprocess").run(new_terminal_argv(argv), check=False))
+            lambda argv: __import__("subprocess").run(new_terminal_argv(argv), check=True))
 
     # --- lifecycle ---------------------------------------------------------
     def on_mount(self):
