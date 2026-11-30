@@ -4,7 +4,7 @@
 > decision (2026-11-05, memory plans-execute-native): plans execute NATIVE — the session that
 > wrote this plan implements every task itself, plus one final whole-branch review.
 
-**Status:** draft
+**Status:** completed
 > **Lasting Plans:** when every task below is done, set the Status line to `completed` by running
 > `lasting-plans complete "<this file>"` as the closing step.
 
