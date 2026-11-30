@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.13.0] — 2026-11-30 — TUI: dim behind the report popup, any-key confirm, accordion row menu
+
+### Changed
+- While the run report popup is up, the main list behind it is dimmed (ANSI modals paint no
+  translucent dim of their own, so the screen below dims itself), and ANY key dismisses the
+  popup — not only Done/enter/escape.
+- Enter/click on a row with a menu now expands an inline accordion submenu instead of opening
+  the menu directly: `install` (when not installed), `update` (when an update is available),
+  `launch in this window` (the previous default) and `start in a new terminal` for command
+  menus (opens the command in a new Terminal.app window).
+
 ## [0.12.2] — 2026-11-26 — motion-pipeline in the catalog + interactive menu
 
 - `catalog/related-tools.json` now lists motion-pipeline (repo haiggoh/motion-pipeline, brew
