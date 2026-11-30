@@ -237,6 +237,9 @@ class GetHaiggohApp(App):
         self.refresh_summary()
         screen = self.screen
         if isinstance(screen, scr.MainScreen):
+            # a background refresh must not keep a stale accordion (status/kind may have moved)
+            screen.expanded = None
+            screen._expanded_payload = None
             screen.rebuild_rows()
             self.refresh_buttons()
 

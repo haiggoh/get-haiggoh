@@ -416,13 +416,14 @@ class PilotTests(unittest.TestCase):
                         ol.highlighted = _ids(ol).index(name)
                         await pilot.press("enter")
                         await pilot.pause()
-                        out[name] = [i for i in _ids(ol) if i and i.startswith(f"sub:{name}:")]
+                        out[name] = [i for i in _ids(ol) if i and i.startswith("sub:")]
                     return out
             subs = run(go())
             self.assertEqual(subs["sup"], ["sub:sup:update", "sub:sup:launch", "sub:sup:newterm"])
             self.assertEqual(subs["ctl"], ["sub:ctl:install"])
             self.assertEqual(subs["appy"], ["sub:appy:launch"])
-            self.assertEqual(subs["ghost"], [], "current row with dead command: no submenu")
+            self.assertEqual(subs["ghost"], [],
+                             "dead row: no submenu AND the previous accordion collapsed")
 
     def test_enter_toggles_and_second_row_collapses_first(self):
         with tempfile.TemporaryDirectory() as d:
@@ -572,6 +573,8 @@ class PilotTests(unittest.TestCase):
                          'tell application "Terminal" to do script "echo \'a b\'\\\"\'\\\"\'c\'"')
 
     def test_no_sub_options_during_run(self):
+        # expand first, then start the run FROM the accordion's update option: while the
+        # run is live the list must show no sub-options (B5)
         from tests.tui.live_rig import GatedRunner
         with tempfile.TemporaryDirectory() as d:
             runner = GatedRunner()
@@ -581,20 +584,44 @@ class PilotTests(unittest.TestCase):
             async def go():
                 async with app.run_test() as pilot:
                     await pilot.pause()
-                    await pilot.press("u")
-                    await pilot.pause()
-                    await pilot.press("u")  # run starts
-                    t0 = time.monotonic()
-                    while not runner.started.is_set() and time.monotonic() - t0 < 5:
-                        await asyncio.sleep(0.02)
                     ol = app.screen.query_one("#rows")
                     ol.highlighted = _ids(ol).index("sup")
                     await pilot.press("enter")
+                    await pilot.pause()
+                    assert "sub:sup:update" in _ids(ol), "accordion expanded before the run"
+                    ol.highlighted = _ids(ol).index("sub:sup:update")
+                    await pilot.press("enter")  # starts the update run
+                    t0 = time.monotonic()
+                    while not runner.started.is_set() and time.monotonic() - t0 < 5:
+                        await asyncio.sleep(0.02)
                     await pilot.pause()
                     subs = [i for i in _ids(ol) if i and i.startswith("sub:")]
                     runner.release.set()
                     return subs
             self.assertEqual(run(go()), [], "no accordion while a run is live (B5)")
+
+    def test_sub_id_parses_colon_in_row_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            ran = []
+            app = make_app(d, rows=[_menu_row("we:ird")],
+                           menu_for=lambda r: ("legacy", ["weird-cmd"]) if r.name == "we:ird" else ("none", None),
+                           legacy_runner=lambda argv: ran.append(list(argv)),
+                           suspend_fn=lambda: _Suspend([]))
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    ol = app.screen.query_one("#rows")
+                    ol.highlighted = _ids(ol).index("we:ird")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    ids = _ids(ol)
+                    launch = next(i for i in ids if i and i.startswith("sub:we:ird:"))
+                    ol.highlighted = ids.index(launch)
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    return ran
+            self.assertEqual(run(go()), [["weird-cmd"]])
 
     def test_hint_mentions_menu(self):
         with tempfile.TemporaryDirectory() as d:

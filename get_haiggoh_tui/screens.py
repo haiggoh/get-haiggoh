@@ -257,7 +257,7 @@ class MainScreen(Screen):
         if not oid:
             return None
         if str(oid).startswith("sub:"):  # a sub-option shows its parent row's info
-            oid = str(oid).split(":", 2)[1]
+            oid = str(oid)[4:].rsplit(":", 1)[0]
         if str(oid).startswith("section:"):
             return None
         return next((r for r in self.app.rows if r.name == oid), None)
@@ -381,6 +381,8 @@ class MainScreen(Screen):
         # user 2026-11-30: enter on a link row EXPANDS its accordion submenu (install /
         # update / launch / new terminal) instead of opening the menu directly
         app = self.app
+        if app.run_active:
+            return  # B5: no expansion while a run is live
         row = self._row_at(self.query_one("#rows", HoverOptionList).highlighted)
         if not row or not row.menu:
             return  # not a link: enter does nothing (its hover look already says so)
@@ -389,6 +391,8 @@ class MainScreen(Screen):
             return
         kind, payload = app.menu_for(row)  # probed once per expansion, never per repaint
         if not self._sub_keys(row, kind):
+            if self.expanded:
+                self._collapse()  # a dead row closes the previous accordion too
             if kind == "missing":
                 app.notify(str(payload), severity="warning")
             return  # nothing actionable to offer (e.g. dead command on a current row)
@@ -426,7 +430,8 @@ class MainScreen(Screen):
 
     def _run_sub(self, oid: str):
         app = self.app
-        _prefix, name, key = oid.split(":", 2)
+        # rsplit: a row name may itself contain ':' — only the LAST colon separates the key
+        name, key = oid[4:].rsplit(":", 1)
         row = next((r for r in app.rows if r.name == name), None)
         if row is None:
             return
