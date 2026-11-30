@@ -248,6 +248,11 @@ class LiveRunTests(unittest.TestCase):
                     assert main.has_class("dimmed"), "main screen must carry the dimmed class"
                     ol = main.query_one("#rows")
                     assert ol.rich_style.dim, f"#rows must render dim, got {ol.rich_style!r}"
+                    # rendered-strip level (M1 QC): the dim flag must reach the option
+                    # lines themselves, not just the widget's style object
+                    strip0 = ol.render_line(0)
+                    assert any("dim" in str(s.style) for s in strip0), \
+                        f"rendered line has no dim: {[str(s.style) for s in strip0]}"
                     await pilot.press("escape")
                     await pilot.pause()
                     assert isinstance(app.screen, scr.MainScreen)
@@ -280,7 +285,7 @@ class LiveRunTests(unittest.TestCase):
                         assert isinstance(app.screen, scr.MainScreen), \
                             f"key {key!r} must dismiss the report"
                         assert not any(isinstance(s, scr.RunReportScreen) for s in app.screen_stack), \
-                            "exactly one screen popped per keypress (stack: the default screen + MainScreen)"
+                            "exactly one screen popped per keypress (stack back to [default, MainScreen])"
                     ol = app.screen.query_one("#rows")
                     before = ol.highlighted
                     await pilot.press("down")
