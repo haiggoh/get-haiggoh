@@ -333,11 +333,20 @@ failing-then-green tests; the ship runs through release via rtc-ship (user autho
   test change was the deliberate contract change; bindings still work — tested). Receipts:
   TUI suite 212 passed/0 skipped EXIT:0 (after strip-assertion strengthening: same suite
   green), mutation red checks done in-task.
-- **M2 receipt (after Task 4):** second dispatch is folded into the final whole-branch review
-  (Task 6) since the accordion and feature A ship as one branch; receipts: TUI suite
-  222 passed/0 skipped EXIT:0; full suite 369 passed/4 skipped (pre-existing importorskip
-  under non-venv pytest) EXIT1:0; mutations: direct-open restore → 7 accordion tests RED;
-  newterm disabled → term_opener test RED; both restored green.
+- **M2 receipt (after Task 4):** second out-of-family dispatch (local model ladder, poolside
+  family after mistral avoid) on the 556-line accordion diff → VERDICT: CHANGES REQUESTED,
+  5 findings, ALL triaged and addressed (commit 089adeb): (A) `sub:` id parsing broke on row
+  names containing `:` — VALID, fixed with `rsplit(":", 1)` in `_run_sub`/`_row_at` + a
+  colon-row-name test; (B) `action_open` lacked a run_active short-circuit — VALID, guard
+  added (UI-path analysis: unreachable during a run, but the invariant is now local);
+  (C) the during-run test never reached `action_open` — VALID, test rewritten to expand
+  first and start the run FROM the accordion; (D) a dead row left the previous accordion
+  open — VALID, fixed + test now asserts ALL sub ids, not the current row's; (E) stale
+  `_expanded_payload` after a background row refresh — VALID in part, fixed by clearing
+  `expanded`/`_expanded_payload` in `_apply_rows` (launch/newterm source-of-truth split left
+  as is: cached kind vs live menu argv is intentional, a re-probe per rebuild would re-pay
+  the 5 s spec probe). Receipts after fixes: TUI suite 223 passed/0 skipped EXIT:0, full
+  suite 369 passed/4 pre-existing skips; strengthened tests watched RED before the fixes.
 
 At each named milestone, run ONE out-of-family stateless dispatch (free lane, $0) reviewing the
 diff so far — `python3 ~/.claude/plugins/cache/haiggoh/free-agents/0.67.2/bin/free-agent-tool.py`
