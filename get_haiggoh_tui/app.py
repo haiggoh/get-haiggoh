@@ -87,7 +87,7 @@ def strip_leading_emoji(text: str) -> str:
     return rest if i and rest else text
 
 
-class GetHaiggohApp(App):
+class GetHaiggohApp(scr.PointerShapeMixin, App):
     """CSL-style TUI listing every haiggoh plugin and related tool."""
 
     CSS_PATH = "theme.tcss"
