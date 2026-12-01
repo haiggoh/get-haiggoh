@@ -139,19 +139,26 @@ class HoverOptionList(OptionList):
         return strips[offset] if offset < len(strips) else super().render_line(y)
 
 
+def name_width(rows) -> int:
+    """Column width for row names: the longest name, floored at the historic 26 (user
+    2026-12-01: a fixed 26 misaligned every row whose name is longer, e.g. the 32-char
+    claude-code-transcript-distiller)."""
+    return max(26, max((len(r.name) for r in rows), default=0))
+
+
 def row_label(r, ticked: bool, mode: str | None = None, eligible: bool = True,
-              deco: str | None = None) -> Text:
+              deco: str | None = None, nw: int = 26) -> Text:
     """A plain Text, never a markup string: as markup `[x]` parses as a style tag and is
     dropped, so ticked rows drew no box at all (user 2026-11-09). Browse mode (mode None)
     has no box; in a mode eligible rows get [x]/[ ] and the rest a blank of the same width.
-    With `deco` (a live-run decoration) the body is f"{mark} {name:<26} {deco}"."""
+    With `deco` (a live-run decoration) the body is f"{mark} {name:<{nw}} {deco}"."""
     status = {"current": "✓", "outdated": r.latest or "",
               "missing": "not installed", "unverified": "? unverified"}[r.status]
     installed = r.installed if r.installed else "—"
     if deco is not None:
-        body = f"{r.mark} {r.name:<26} {deco}"
+        body = f"{r.mark} {r.name:<{nw}} {deco}"
     else:
-        body = f"{r.mark} {r.name:<26} {installed:>8}  {status}"
+        body = f"{r.mark} {r.name:<{nw}} {installed:<8}  {status}"
     if mode is None:
         return Text(body)
     box = ("[x]" if ticked else "[ ]") if eligible else "   "
@@ -212,8 +219,8 @@ class MainScreen(Screen):
         if app.mode is None:
             keys = "↑↓ move · enter menu · u update · i install · x uninstall · q quit"
         else:
-            keys = (f"space tick · a all · n none · enter or {app.mode[0]} run {app.mode} · "
-                    "esc or Abort back · q quit")
+            keys = (f"space/enter tick · a all · n none · {app.mode[0]} or the button runs "
+                    f"{app.mode} · esc or Abort back · q quit")
         return f"{keys} · get-haiggoh {app.version}"
 
     def on_screen_suspend(self):
@@ -250,7 +257,8 @@ class MainScreen(Screen):
                 ol.replace_option_prompt_at_index(
                     ids.index(state.current.name),
                     row_label(r, r.name in app.ticks, app.mode,
-                              app.eligible(r) if app.mode else True, deco=deco))
+                              app.eligible(r) if app.mode else True, deco=deco,
+                              nw=name_width(app.rows)))
         if "runstatus" in ids:
             ol.replace_option_prompt_at_index(
                 ids.index("runstatus"),
@@ -299,7 +307,7 @@ class MainScreen(Screen):
                             r, getattr(self, "_frame", 0), time.monotonic(),
                             getattr(self, "_frames", None) or spinner_frames())
                     options.append(Option(row_label(r, r.name in app.ticks, app.mode, eligible,
-                                                    deco=deco),
+                                                    deco=deco, nw=name_width(app.rows)),
                                           id=r.name, disabled=not eligible))
                     if not app.run_active and self.expanded == r.name:
                         options.extend(self._sub_options(r))
@@ -367,9 +375,11 @@ class MainScreen(Screen):
             self._run_sub(oid)  # during a run there are no sub options (rebuild_rows skips them)
             return
         if self.app.mode:
-            self._run_mode()
-        else:
-            self.action_open()
+            # user 2026-12-01: in a mode, selecting a row (click or enter) TICKS it —
+            # the run goes through the mode key again or the mode button
+            self._tick_row(self._row_at(event.option_index))
+            return
+        self.action_open()
 
     def action_nav(self, direction: str):
         ol = self.query_one("#rows", HoverOptionList)
@@ -416,16 +426,17 @@ class MainScreen(Screen):
     def action_tick(self):
         if self.app.run_active or not self.app.mode:
             return  # B5 / browse mode has no checkboxes
-        row = self._row_at(self.query_one("#rows", HoverOptionList).highlighted)
-        if row and not self.app.eligible(row):
+        self._tick_row(self._row_at(self.query_one("#rows", HoverOptionList).highlighted))
+
+    def _tick_row(self, row):
+        if not row or not self.app.eligible(row):
             return
-        if row:
-            if row.name in self.app.ticks:
-                self.app.ticks.discard(row.name)
-            else:
-                self.app.ticks.add(row.name)
-            self.rebuild_rows()
-            self.app.refresh_buttons()
+        if row.name in self.app.ticks:
+            self.app.ticks.discard(row.name)
+        else:
+            self.app.ticks.add(row.name)
+        self.rebuild_rows()
+        self.app.refresh_buttons()
 
     def action_all(self):
         if self.app.run_active or not self.app.mode:
@@ -495,7 +506,9 @@ class MainScreen(Screen):
             keys.append(("update", "update"))
         if kind in ("spec", "app", "legacy"):
             keys.append(("launch", "launch in this window"))
-        if kind in ("spec", "legacy"):  # a .app is not a terminal command
+        if kind in ("spec", "legacy", "app"):
+            # user 2026-12-01: app rows (human-shell, iphone-cloudsync) get it too —
+            # it runs `open -a <App>` inside the new Terminal window
             keys.append(("newterm", "start in a new terminal"))
         return keys
 
@@ -520,7 +533,10 @@ class MainScreen(Screen):
         if key == "launch":
             self._launch(row, kind, payload)
         elif key == "newterm":
-            argv = resolve_argv(row, list(row.menu.get("argv") or []))
+            if kind == "app":
+                argv = ["/usr/bin/open", "-a", str(row.menu.get("app") or row.name)]
+            else:
+                argv = resolve_argv(row, list(row.menu.get("argv") or []))
             if argv is None:
                 raw = (row.menu.get("argv") or [""])[0]
                 app.notify(f"{row.name}: can't find {raw} on PATH or in the installed plugin",

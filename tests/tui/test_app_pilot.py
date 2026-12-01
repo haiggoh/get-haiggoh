@@ -421,7 +421,7 @@ class PilotTests(unittest.TestCase):
             subs = run(go())
             self.assertEqual(subs["sup"], ["sub:sup:update", "sub:sup:launch", "sub:sup:newterm"])
             self.assertEqual(subs["ctl"], ["sub:ctl:install"])
-            self.assertEqual(subs["appy"], ["sub:appy:launch"])
+            self.assertEqual(subs["appy"], ["sub:appy:launch", "sub:appy:newterm"])
             self.assertEqual(subs["ghost"], [],
                              "dead row: no submenu AND the previous accordion collapsed")
 
@@ -651,6 +651,94 @@ class PilotTests(unittest.TestCase):
                     return type(app.screen).__name__
             self.assertEqual(run(go()), "MainScreen")
             self.assertTrue(any("osascript exited 1" in n for n in notes), notes)
+
+    def test_space_ticks_a_row_in_uninstall_mode(self):
+        with tempfile.TemporaryDirectory() as d:
+            app = make_app(d)  # waypoints is outdated -> eligible for uninstall
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    await pilot.press("x")  # uninstall mode
+                    await pilot.pause()
+                    ol = app.screen.query_one("#rows")
+                    ol.highlighted = _ids(ol).index("waypoints")
+                    await pilot.press("space")
+                    await pilot.pause()
+                    ticked = "waypoints" in app.ticks
+                    await pilot.press("space")
+                    await pilot.pause()
+                    return ticked, "waypoints" not in app.ticks
+            ticked, unticked = run(go())
+            self.assertTrue(ticked, "space must tick the highlighted row in uninstall mode")
+            self.assertTrue(unticked, "space again must untick")
+
+    def test_space_ticks_even_when_a_button_has_focus(self):
+        # the arrows are priority bindings for exactly this reason; space must be too,
+        # or a clicked button swallows the tick key (user report 2026-12-01)
+        with tempfile.TemporaryDirectory() as d:
+            app = make_app(d)
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    await pilot.press("x")
+                    await pilot.pause()
+                    app.screen.query_one("#btn-abort").focus()
+                    await pilot.pause()
+                    ol = app.screen.query_one("#rows")
+                    ol.highlighted = _ids(ol).index("waypoints")
+                    await pilot.press("space")
+                    await pilot.pause()
+                    return "waypoints" in app.ticks
+            self.assertTrue(run(go()), "space must tick even when a button has focus")
+
+    def test_app_row_offers_new_terminal(self):
+        # user report 2026-12-01: human-shell / iphone-cloudsync (app rows) must also get
+        # "start in a new terminal" — it runs `open -a <App>` inside the new Terminal window
+        with tempfile.TemporaryDirectory() as d:
+            opened = []
+            app = make_app(d, rows=[row("human-shell", "current", section="tool",
+                                       menu={"app": "Human Shell"})],
+                           menu_for=lambda r: ("app", ["/usr/bin/open", "/Applications/Human Shell.app"]),
+                           term_opener=lambda argv: opened.append(list(argv)))
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    ol = app.screen.query_one("#rows")
+                    ol.highlighted = _ids(ol).index("human-shell")
+                    await pilot.press("enter")
+                    await pilot.pause()
+                    ids = _ids(ol)
+                    if "sub:human-shell:newterm" in ids:
+                        ol.highlighted = ids.index("sub:human-shell:newterm")
+                        await pilot.press("enter")
+                        await pilot.pause()
+                    return ids, opened
+            ids, opened = run(go())
+            self.assertIn("sub:human-shell:newterm", ids)
+            self.assertEqual(opened, [["/usr/bin/open", "-a", "Human Shell"]])
+
+    def test_version_column_aligned_for_long_names(self):
+        # user report 2026-12-01: names longer than the hardcoded 26-wide column shift the
+        # version/status columns — the width must come from the longest row name
+        with tempfile.TemporaryDirectory() as d:
+            rows = [row("waypoints", "outdated", installed="0.14.3", latest="0.15.0"),
+                    row("claude-code-transcript-distiller", "current",
+                        installed="0.9.1", latest="0.9.1")]
+            app = make_app(d, rows=rows)
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    ol = app.screen.query_one("#rows")
+                    return {o.id: str(o.prompt) for o in ol.options
+                            if o.id in ("waypoints", "claude-code-transcript-distiller")}
+            labs = run(go())
+            self.assertEqual(labs["waypoints"].index("0.14.3"),
+                             labs["claude-code-transcript-distiller"].index("0.9.1"),
+                             f"version column misaligned: {labs}")
 
     def test_hint_mentions_menu(self):
         with tempfile.TemporaryDirectory() as d:

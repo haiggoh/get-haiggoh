@@ -428,7 +428,8 @@ class GetHaiggohApp(scr.PointerShapeMixin, App):
         ol.replace_option_prompt_at_index(
             ids.index(name),
             scr.row_label(r, r.name in self.ticks, self.mode,
-                          self.eligible(r) if self.mode else True, deco=deco))
+                          self.eligible(r) if self.mode else True, deco=deco,
+                          nw=scr.name_width(self.rows)))
 
     def _scroll_row_into_view(self, name):
         screen = self.screen

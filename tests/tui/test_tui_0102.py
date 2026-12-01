@@ -464,18 +464,27 @@ class ModeTests(unittest.TestCase):
             _app, calls = self._go(d, s)
             self.assertEqual(calls, [["waypoints"]])
 
-    def test_enter_runs_in_mode(self):
+    def test_enter_ticks_in_mode_and_mode_key_runs(self):
+        # user 2026-12-01: enter/click on a row in a mode TICKS it (the old enter ran the
+        # mode with whatever was ticked, so clicking a row to tick it started a run);
+        # the mode key again or the mode button runs
         with tempfile.TemporaryDirectory() as d:
             async def s(app, pilot):
                 await pilot.press("i")
                 await pilot.pause()
-                assert app.runner.calls == [], "i only enters the mode"
+                ol = app.screen.query_one("#rows")
+                ol.highlighted = next(i for i, o in enumerate(ol.options)
+                                      if o.id == "cost-tracker")
                 await pilot.press("enter")
                 await pilot.pause()
-                return app.runner.calls
-            _app, calls = self._go(d, s)
-            self.assertEqual(len(calls), 1)
-            self.assertEqual(set(calls[0]), {"cost-tracker", "human-shell"})
+                after_enter = (list(app.runner.calls), set(app.ticks))
+                await pilot.press("i")  # same key again runs the mode
+                await pilot.pause()
+                return after_enter, app.runner.calls
+            _app, (after_enter, calls) = self._go(d, s)
+            self.assertEqual(after_enter[0], [], "enter in a mode must not run")
+            self.assertEqual(after_enter[1], {"human-shell"}, "enter unticked cost-tracker")
+            self.assertEqual(calls, [["human-shell"]], "the mode key runs what is ticked")
 
     def test_enter_on_no_menu_row_does_nothing_in_browse(self):
         with tempfile.TemporaryDirectory() as d:

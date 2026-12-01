@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.13.1] — 2026-12-01 — TUI fixes from dogfooding 0.13.0
+
+### Fixed
+- App rows (human-shell, mac-iphone-backup-cloudsync) now also offer **start in a new
+  terminal** in the accordion — it runs `open -a <App>` inside the new Terminal window.
+- In a select mode (install/update/uninstall), clicking or pressing enter on a row now
+  **ticks** it instead of running the operation with the current ticks; the run goes
+  through the mode key again or the mode button (hint updated).
+- The version/status columns are aligned again: the name column width follows the longest
+  row name (was a fixed 26) and the version column is left-aligned (was right-aligned).
+
 ## [0.13.0] — 2026-11-30 — TUI: dim behind the report popup, any-key confirm, accordion row menu
 
 ### Changed
