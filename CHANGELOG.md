@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.13.6] — 2026-12-01 — Guard: the TUI must start from the committed tree; CI runs the gate on PRs
+
+### Added
+- **Shipped-tree smoke test** (`tests/tui/test_shipped_tree.py`): extracts `git archive HEAD` —
+  exactly what a clone gets — and starts the TUI from there in a fresh interpreter. A runtime
+  file that never reached git (stylesheet, catalog, branding marks, manifest) read green in a
+  checkout but crashed every fresh install; it now fails the gate. A planted negative (the
+  stylesheet removed) proves the check can fail.
+- **CI** (`.github/workflows/tests.yml`): runs the ship gate — `rtc-ship.json`'s `test_cmd`,
+  verbatim — on every pull request and every push to `main`, so a PR merged on GitHub is tested
+  before fresh installs pick it up. CI checks out `claude-code-desktop-sync` (pinned `v2.1.0`,
+  `CDS_SRC`) because the zero-skip TUI gate fails on the menu-spec test's skip without it.
+
+### Fixed
+- `tests/test_catalog_parity.py` read its expected descriptions from a private file on one
+  machine (`~/.claude/plans/…`), so it errored at collection everywhere else — CI's first run
+  found it. It now takes them from the catalog itself, which is what the script compares against.
+- CI provides the `claude-code-desktop-sync` checkout that `tests/tui/test_menuspec.py`'s
+  real-producer test shells out to (`CDS_SRC`, pinned at tag v2.1.0): on a runner the default
+  sibling-checkout path does not exist, and any skip under the zero-skip gate fails the run
+  (CI run 46621270122 ended 251 passed, 1 skipped → exit 1).
+
 ## [0.13.5] — 2026-12-01 — catalog: free-agents entry names all five CLI commands
 
 - `catalog/plugin-extras.json`: the free-agents entry now lists `csl / free-agents /

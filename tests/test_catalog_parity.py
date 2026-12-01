@@ -13,10 +13,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "bin" / "catalog-parity.py"
-APPROVED = json.loads(
-    (Path.home() / ".claude" / "plans" / "2026-10-31-approved-plugin-descriptions.json")
-    .read_text(encoding="utf-8"))["descriptions"]
 CATALOG = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+# the "approved" text a synced checkout carries IS the catalog's own description (the script
+# compares against it). It used to be read from ~/.claude/plans/…approved-plugin-descriptions.json,
+# a file on ONE machine — the first CI run (2026-12-01) failed collection on every other one.
+APPROVED = {e["name"]: e["description"] for e in CATALOG["plugins"]}
 
 
 def run(*args):

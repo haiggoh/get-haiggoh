@@ -1,0 +1,41 @@
+# The ship gate on every PR and every push to main (user 2026-12-01): a PR merged on GitHub —
+# as #3 was — never passes through rtc-ship, so without this it reached main untested and every
+# fresh install (a clone of main) got it before the next release's gate ran.
+# The command is rtc-ship.json's test_cmd, read verbatim, so CI and the ship gate cannot drift.
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+env:
+  # tests/tui/test_menuspec.py shells out to the REAL claude-code-desktop-sync
+  # (bin/desktop-sync --menu-spec), and the zero-skip gate (tests/tui/conftest.py)
+  # fails the run on any skip — so CI must provide that checkout itself; the default
+  # sibling-checkout location only exists on one dev machine, not on runners.
+  # Pinned to the latest release tag; bump when catalog/plugin-extras.json raises
+  # spec_min_version.
+  CDS_SRC: ${{ github.workspace }}/cds-src
+
+jobs:
+  gate:
+    runs-on: macos-latest  # the TUI and its launchers are macOS-only (osascript, Terminal.app)
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: haiggoh/claude-code-desktop-sync
+          ref: v2.1.0
+          path: cds-src
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+      - name: Test runners, and the TUI venv at the path test_cmd expects
+        run: |
+          python -m pip install pytest pytest-xdist
+          python -m venv "$HOME/.local/share/get-haiggoh/tui-venv"
+          "$HOME/.local/share/get-haiggoh/tui-venv/bin/pip" install -r tui-requirements.txt -r tui-dev-requirements.txt
+      - name: Gate (rtc-ship.json test_cmd)
+        run: bash -c "$(jq -r .test_cmd rtc-ship.json)"
