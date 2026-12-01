@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.5] — 2026-12-01 — catalog: free-agents entry names all five CLI commands
+
+- `catalog/plugin-extras.json`: the free-agents entry now lists `csl / free-agents /
+  free-agent / lowkey / free-agent-tool.py` — matching the `shortcuts` file free-agents 0.68.0
+  ships, so the shim installer covers the new alias names too. Hook-event count re-derived from
+  the plugin's hooks.json (still 8). Menu argv stays `csl`.
+
 ## [0.13.4] — 2026-12-01 — the TUI window never hands Terminal.app a session's identity
 
 ### Fixed
