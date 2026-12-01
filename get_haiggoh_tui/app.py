@@ -12,6 +12,7 @@ import os
 import shlex
 import time
 from pathlib import Path
+from typing import cast
 
 from textual import work
 from textual.app import App
@@ -23,7 +24,7 @@ from . import screens as scr
 from .brew_gate import needs_brew
 from .inventory import Row
 from .menuspec import menu_for
-from .routes import SELF_NAME, brew_path, plan_steps
+from .routes import SELF_NAME, Op, brew_path, plan_steps
 from .runner import (RunControl, consume_pending, read_pending, relaunch_with_pending,
                      run_steps, step_timeout_from_env)
 from .runstate import RunState
@@ -307,7 +308,9 @@ class GetHaiggohApp(scr.PointerShapeMixin, App):
 
     # --- bulk operations -----------------------------------------------------
     def run_op(self, op: str):
-        steps = plan_steps(self.rows, self.ticks, op, self.brew_present, self.brew_allowed)
+        if op not in MODES:
+            return  # op can come from a resumed pending.json: an unknown one crashed the run
+        steps = plan_steps(self.rows, self.ticks, cast(Op, op), self.brew_present, self.brew_allowed)
         if not steps:
             return
         nb = needs_brew(steps)

@@ -31,6 +31,20 @@ class BrandMarksTests(unittest.TestCase):
         # keys are lowercased so the repo-style name resolves the tool name
         self.assertEqual(marks["claude-code-transcript-distiller"], "⚗️")
 
+    def test_note_wrapped_onto_the_next_line_is_not_a_mark(self):
+        # 2026-12-01: "(never the statusline, never the\ncap warning)" made a mark "warning)"
+        # for a name "cap" — the note continued on the next line, which was parsed on its own
+        md = ("## Marks\n\nwaypoints 🧭 · cost-tracker 💸 (never the statusline, never the\n"
+              "cap warning) · audit-loose-ends ✍️\n")
+        self.assertEqual(brand_marks(md),
+                         {"waypoints": "🧭", "cost-tracker": "💸", "audit-loose-ends": "✍️"})
+
+    def test_real_branding_marks_are_all_emoji(self):
+        marks = brand_marks((ROOT / "docs" / "branding.md").read_text(encoding="utf-8"))
+        words = {k: v for k, v in marks.items() if any(c.isascii() and c.isalnum() for c in v)}
+        self.assertEqual(words, {}, "a note was parsed as a name + mark")
+        self.assertNotIn("cap", marks)
+
     def test_brand_marks_ignores_non_marks_sections(self):
         md = "# branding\n\nSome prose about 👁️ never-brand rules.\n\n## Marks\n\nwaypoints 🧭\n"
         self.assertEqual(brand_marks(md), {"waypoints": "🧭"})

@@ -18,10 +18,13 @@ SELF_NAME = "get-haiggoh"
 _BREW_VERBS = {"install": "install", "update": "upgrade", "uninstall": "uninstall"}
 
 
+Op = Literal["install", "update", "uninstall"]
+
+
 @dataclass
 class Step:
     name: str
-    op: Literal["install", "update", "uninstall"]
+    op: Op
     route: Literal["plugin", "brew", "release-installer", "git"]
     argv: list[str]
     needs_brew: bool
@@ -57,7 +60,7 @@ def _row_formula_and_fallback(row: Row, extras: dict) -> tuple[str | None, dict 
     return ex.get("formula"), None, None
 
 
-def plan_steps(rows: list[Row], ticks: set[str], op: Literal["install", "update", "uninstall"],
+def plan_steps(rows: list[Row], ticks: set[str], op: Op,
                brew_present: bool, brew_allowed: bool) -> list[Step]:
     """Plan the steps for the ticked rows under `op`.
 

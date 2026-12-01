@@ -854,7 +854,11 @@ class RunReportScreen(ModalScreen):
                          id="report-title")
             yield Static(Text(self._body()), id="report-text")  # Text, never a markup string (0.10.2 bug)
             with Horizontal(id="buttons"):
-                yield Button("Done", id="btn-done")
+                done = Button("Done", id="btn-done")
+                # Textual's Button has line-pad 1, and its CSS parser refuses 0 for integer
+                # properties (3.7.1 _process_integer) — set here so Done shares the box's edge
+                done.styles.line_pad = 0
+                yield done
 
     def _body(self):
         lines = [self.error] if self.error else []

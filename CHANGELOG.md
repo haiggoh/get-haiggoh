@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.13.3] — 2026-12-01 — TUI: report box shares one left edge, brand-mark parser and resumed-op fixes
+
+### Fixed
+- The run report's title, result lines and **Done** start at one left edge (they sat at three
+  offsets).
+
+### Changed
+- The run report is 60 cells wide (was 72) and opens at row 15, over the list — 0.13.2's
+  top-of-list position sat too high.
+- The brand-mark parser no longer reads a note that wraps onto the next line of
+  `docs/branding.md` as a mark (it produced a bogus `cap` → `warning)` entry).
+- An unknown operation — possible from a hand-edited or stale resume file — now runs nothing
+  instead of crashing (`KeyError`).
+
 ## [0.13.2] — 2026-12-01 — TUI: emoji columns line up in Apple Terminal, straight report outline, stronger dim
 
 ### Fixed

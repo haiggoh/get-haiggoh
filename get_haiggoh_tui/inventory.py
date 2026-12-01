@@ -5,6 +5,7 @@ Task 1 of docs/superpowers/plans/2026-11-08-tui-01-get-haiggoh-tui.md.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -34,17 +35,20 @@ def brand_marks(branding_md: str) -> dict[str, str]:
     resolves the tool name 'claude-code-transcript-distiller'.
     """
     marks: dict[str, str] = {}
+    section: list[str] = []
     in_marks = False
     for line in branding_md.splitlines():
         if line.startswith("## "):
             in_marks = line[3:].strip().lower().startswith("marks")
             continue
-        if not in_marks or not line.strip():
-            continue
-        for token in line.split("·"):
-            parts = token.split()
-            if len(parts) >= 2:
-                marks[parts[0].lower()] = parts[1]
+        if in_marks:
+            section.append(line)
+    # notes go before splitting: one can wrap onto the next line (2026-12-01: its tail
+    # "cap warning)" was read as name "cap", mark "warning)")
+    for token in re.sub(r"\([^)]*\)", " ", " ".join(section)).split("·"):
+        parts = token.split()
+        if len(parts) >= 2:
+            marks[parts[0].lower()] = parts[1]
     return marks
 
 

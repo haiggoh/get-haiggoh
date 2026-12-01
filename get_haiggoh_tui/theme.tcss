@@ -41,10 +41,15 @@ Screen.dimmed OptionList > .option-list--option-hover { color: ansi_bright_black
 /* live-run closing report (RunReportScreen): a small overlay BOX on a transparent
    screen, so the live menu stays visible — now dimmed — behind it (dogfood feedback
    2026-11-25); the dim runstatus option reuses the existing disabled-option grey */
-/* user 2026-12-01: open OVER the rows, not centred below them — the top margin is the
-   list's first line: #title 1 + #subtitle 1 (+1 padding) + #rows margin-top 1 */
+/* user 2026-12-01, tried live in a 62-row Terminal: open OVER the rows at row 15 — row 4 (the
+   list's first line) was too high, centred (row 27) too low; 60 wide (72 was too wide). The 1fr
+   #buttons row stretches the auto width to max-width, so max-width IS the width. */
 RunReportScreen { background: transparent; align: center top; }
-#report-box { width: auto; max-width: 72; height: auto; max-height: 16; border: round ansi_bright_black;
-              background: ansi_default; padding: 0 1; margin-top: 4; }
+#report-box { width: auto; max-width: 60; height: auto; max-height: 16; border: round ansi_bright_black;
+              background: ansi_default; padding: 0 1; margin-top: 15; }
 #report-title { text-style: bold; }
-#report-text { padding: 0 1; max-height: 10; }
+#report-text { max-height: 10; }
+/* one left edge for title, result lines and Done (2026-12-01) */
+#report-box #buttons { padding: 0; }
+/* Button's auto width is label+2 and it centres twice (content-align AND text-align) */
+#report-box Button { padding: 0; min-width: 0; content-align: left middle; text-align: left; }

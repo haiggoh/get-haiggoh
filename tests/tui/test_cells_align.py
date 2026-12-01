@@ -231,9 +231,55 @@ class HeadlineAndReportPlacementTests(unittest.TestCase):
     def test_headline_mark_follows_the_tick_box_in_a_mode(self):
         self._assert_mark_columns_match(self._screen({"TERM_PROGRAM": "ghostty"}, mode_key="u"), cell_len)
 
-    def test_report_opens_at_the_top_of_the_list(self):
+    def test_report_lines_share_one_left_edge_and_are_60_cells(self):
+        # 2026-12-01: title, result lines and Done started at 3 different x offsets; the user
+        # tried the box live and chose 60 cells (72 was too wide)
+        with tempfile.TemporaryDirectory() as d:
+            app = make_app(d, rows=mixed_rows())
+
+            async def go():
+                async with app.run_test(size=(110, 40)) as pilot:
+                    await pilot.pause()
+                    res = [NS(ok=True, outcome="ok", output="", step=NS(name="waypoints", route="brew")),
+                           NS(ok=False, outcome="failed", output="boom\n",
+                              step=NS(name="measure-twice", route="plugin"))]
+                    app.push_screen(scr.RunReportScreen("update", res))
+                    await pilot.pause()
+                    await pilot.pause()
+                    box = app.screen.query_one("#report-box").region
+                    lines = [s.text for s in app.screen._compositor.render_strips()]
+                    return box, lines
+            box, lines = asyncio.run(go())
+        self.assertEqual(box.width, 60)
+        starts = {}
+        for needle in ("Update report", "✓ waypoints", "✗ measure-twice", "Done"):
+            t = next(t for t in lines if needle in t)
+            first = t.index(needle) if needle != "Update report" else t.index("⬆")
+            starts[needle] = cell_len(t[:first])
+        self.assertEqual(len(set(starts.values())), 1, f"report lines start at {starts}")
+
+    def test_report_opens_over_the_list_at_row_15(self):
+        # user 2026-12-01, tried live: row 4 (list top) too high, centred (row 27 of 62) too low
         box_y, rows_y = self._screen({"TERM_PROGRAM": "ghostty"}, report=True)
-        self.assertEqual(box_y, rows_y, "report box must start on the list's first line")
+        self.assertEqual((box_y, rows_y), (15, 4), "report box must open at row 15, over the list")
+
+
+class RunOpGuardTests(unittest.TestCase):
+    def test_unknown_op_runs_nothing(self):
+        # 2026-12-01: run_op also takes op from a resumed pending.json (data, not a key press);
+        # an unknown op matched none of plan_steps' filters, so every ticked row got a step
+        with tempfile.TemporaryDirectory() as d:
+            app = make_app(d, rows=mixed_rows())
+
+            async def go():
+                async with app.run_test() as pilot:
+                    await pilot.pause()
+                    app.ticks = {r.name for r in app.rows}
+                    app.run_op("bogus")
+                    await pilot.pause()
+                    return app.runner.calls, app.run_active
+            calls, active = asyncio.run(go())
+        self.assertEqual((calls, active), ([], False))
 
 
 class StrongDimTests(unittest.TestCase):
