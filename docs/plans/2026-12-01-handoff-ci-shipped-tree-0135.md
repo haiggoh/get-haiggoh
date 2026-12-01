@@ -88,3 +88,7 @@ on PR #4).
 ## 6. Progress log
 - 2026-12-01 12:40 — handoff written by the Opus session at `10e422f` (merged, 0.13.5, gate green
   locally, CI for `10e422f` not yet run).
+- 2026-12-01 ~14:05 CET — resumed in free session `9eb42395` (Le Chonk): successor pushed
+  `6b2a9c2`, CI green on the PR head (run 46642554817). main has since shipped v0.13.5 (catalog
+  release, tag taken), so merged origin/main here and renumbered this branch to **0.13.6**
+  (manifest + CHANGELOG + portable/). Shipping via rtc-ship 1.7.11 after the local gate.

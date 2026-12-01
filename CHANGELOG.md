@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.13.5] — 2026-12-01 — Guard: the TUI must start from the committed tree; CI runs the gate on PRs
+## [0.13.6] — 2026-12-01 — Guard: the TUI must start from the committed tree; CI runs the gate on PRs
 
 ### Added
 - **Shipped-tree smoke test** (`tests/tui/test_shipped_tree.py`): extracts `git archive HEAD` —
@@ -21,6 +21,13 @@
   real-producer test shells out to (`CDS_SRC`, pinned at tag v2.1.0): on a runner the default
   sibling-checkout path does not exist, and any skip under the zero-skip gate fails the run
   (CI run 46621270122 ended 251 passed, 1 skipped → exit 1).
+
+## [0.13.5] — 2026-12-01 — catalog: free-agents entry names all five CLI commands
+
+- `catalog/plugin-extras.json`: the free-agents entry now lists `csl / free-agents /
+  free-agent / lowkey / free-agent-tool.py` — matching the `shortcuts` file free-agents 0.68.0
+  ships, so the shim installer covers the new alias names too. Hook-event count re-derived from
+  the plugin's hooks.json (still 8). Menu argv stays `csl`.
 
 ## [0.13.4] — 2026-12-01 — the TUI window never hands Terminal.app a session's identity
 
