@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.13.4] — 2026-12-01 — Guard: the TUI must start from the committed tree; CI runs the gate on PRs
+
+### Added
+- **Shipped-tree smoke test** (`tests/tui/test_shipped_tree.py`): extracts `git archive HEAD` —
+  exactly what a clone gets — and starts the TUI from there in a fresh interpreter. A runtime
+  file that never reached git (stylesheet, catalog, branding marks, manifest) read green in a
+  checkout but crashed every fresh install; it now fails the gate. A planted negative (the
+  stylesheet removed) proves the check can fail.
+- **CI** (`.github/workflows/tests.yml`): runs the ship gate — `rtc-ship.json`'s `test_cmd`,
+  verbatim — on every pull request and every push to `main`, so a PR merged on GitHub is tested
+  before fresh installs pick it up.
+
 ## [0.13.3] — 2026-12-01 — TUI: report box shares one left edge, brand-mark parser and resumed-op fixes
 
 ### Fixed
