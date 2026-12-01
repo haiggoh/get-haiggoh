@@ -96,7 +96,7 @@ def new_terminal_argv(argv: list[str]) -> list[str]:
             "-e", f'tell application "Terminal" to do script "{shell}"']
 
 
-class GetHaiggohApp(App):
+class GetHaiggohApp(scr.PointerShapeMixin, App):
     """CSL-style TUI listing every haiggoh plugin and related tool."""
 
     CSS_PATH = "theme.tcss"
