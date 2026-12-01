@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.13.2] — 2026-12-01 — TUI: emoji columns line up in Apple Terminal, straight report outline, stronger dim
+
+### Fixed
+- **Columns line up in cells, in every terminal.** The brand marks are now centred in a fixed
+  mark column (two-emoji marks like 📡🦾 are 4 cells, most are 2), so names, versions and ✓
+  start in the same column on every row.
+- **Apple Terminal draws what the layout planned.** It advances its cursor differently from
+  Textual's layout for VS16 emoji (⚖️ ✍️ 👁️ ⚗️ 🖇️ 🖱️ ⬆️ 🗑️: 1 cell, not 2) and for the
+  ZWJ 👨🏻‍💻 (7 cells, not 2) — measured in Terminal.app. The TUI's driver now sends the missing
+  cell after a VS16 emoji, and the 👨🏻‍💻 mark reserves its 7 cells before layout, so the rest
+  of each line — and the run report's outline composited onto it — no longer shifts. Apple
+  Terminal only; the mark column is 11 cells there (every picture centred, 👨🏻‍💻 kept whole),
+  4 elsewhere.
+- The longest name (`claude-code-transcript-distiller`) keeps a 3-cell gap before its version.
+- The headline's 👨🏻‍💻 sits in the rows' mark column (after the `[x]` box in a mode).
+
+### Changed
+- The screen behind the run report is dimmed much harder: every text colour turns grey on top of
+  the faint style (emoji keep their colours).
+- The run report opens over the top of the list instead of centred below it.
+
 ## [0.13.1] — 2026-12-01 — TUI fixes from dogfooding 0.13.0
 
 ### Fixed

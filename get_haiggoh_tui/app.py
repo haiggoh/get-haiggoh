@@ -18,6 +18,7 @@ from textual.app import App
 from textual.binding import Binding
 from textual.geometry import Region
 
+from . import cells
 from . import screens as scr
 from .brew_gate import needs_brew
 from .inventory import Row
@@ -54,6 +55,11 @@ except ImportError:  # non-POSIX: Textual picks its own driver
 
 if LinuxDriver is not None:
     class AppleTerminalSafeDriver(LinuxDriver):  # type: ignore[misc,valid-type]
+        def write(self, data: str) -> None:
+            # every byte to the terminal passes here: the one place to make Apple Terminal's
+            # cursor advance match Textual's layout (get_haiggoh_tui/cells.py, user 2026-12-01)
+            super().write(cells.to_apple_terminal(data) if cells.apple_terminal() else data)
+
         def _query_in_band_window_resize(self) -> None:
             if os.environ.get("TERM_PROGRAM", "") == "Apple_Terminal":
                 return
@@ -284,7 +290,7 @@ class GetHaiggohApp(scr.PointerShapeMixin, App):
         if self.decline_lines:
             lines.append("")
             lines.extend(self.decline_lines)
-        return "\n".join(lines)
+        return cells.fit("\n".join(lines))  # boxed: Apple Terminal widths must match the layout
 
     def refresh_buttons(self):
         screen = self.screen
@@ -429,7 +435,7 @@ class GetHaiggohApp(scr.PointerShapeMixin, App):
             ids.index(name),
             scr.row_label(r, r.name in self.ticks, self.mode,
                           self.eligible(r) if self.mode else True, deco=deco,
-                          nw=scr.name_width(self.rows)))
+                          nw=scr.name_width(self.rows), mw=scr.mark_width(self.rows)))
 
     def _scroll_row_into_view(self, name):
         screen = self.screen

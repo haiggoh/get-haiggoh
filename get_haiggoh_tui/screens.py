@@ -19,6 +19,7 @@ from textual.widgets import Button, Input, OptionList, Static
 from textual.widgets.option_list import Option
 from rich.text import Text
 
+from . import cells
 from .brew_gate import BUTTONS, INSTALL_ARGV, decline_lines, notice_text
 from .menuspec import actions_with_back, build_argv, resolve_argv
 from .routes import SELF_NAME
@@ -140,25 +141,33 @@ class HoverOptionList(OptionList):
 
 
 def name_width(rows) -> int:
-    """Column width for row names: the longest name, floored at the historic 26 (user
-    2026-12-01: a fixed 26 misaligned every row whose name is longer, e.g. the 32-char
-    claude-code-transcript-distiller)."""
-    return max(26, max((len(r.name) for r in rows), default=0))
+    """Column width for row names: the longest name + 2, floored at the historic 26 (user
+    2026-12-01: a fixed 26 misaligned every longer name, and the 32-char
+    claude-code-transcript-distiller then sat one space from its version — keep 3)."""
+    return max(26, max((len(r.name) for r in rows), default=0) + 2)
+
+
+def mark_width(rows) -> int:
+    """Cells of the centred mark column (cells.mark_slot): 4 where 👨🏻‍💻 is 2 cells, 11 on
+    Apple Terminal, which gives it 7 (user 2026-12-01: keep the mark, centre every picture)."""
+    return cells.mark_slot(r.mark for r in rows)
 
 
 def row_label(r, ticked: bool, mode: str | None = None, eligible: bool = True,
-              deco: str | None = None, nw: int = 26) -> Text:
+              deco: str | None = None, nw: int = 26, mw: int | None = None) -> Text:
     """A plain Text, never a markup string: as markup `[x]` parses as a style tag and is
     dropped, so ticked rows drew no box at all (user 2026-11-09). Browse mode (mode None)
     has no box; in a mode eligible rows get [x]/[ ] and the rest a blank of the same width.
-    With `deco` (a live-run decoration) the body is f"{mark} {name:<{nw}} {deco}"."""
+    With `deco` (a live-run decoration) the body is f"{mark} {name:<{nw}} {deco}"; with `mw`
+    the mark is centred in an mw-cell column (mark_width)."""
     status = {"current": "✓", "outdated": r.latest or "",
               "missing": "not installed", "unverified": "? unverified"}[r.status]
     installed = r.installed if r.installed else "—"
+    mark = cells.mark_cell(r.mark, mw) if mw else cells.fit(r.mark)
     if deco is not None:
-        body = f"{r.mark} {r.name:<{nw}} {deco}"
+        body = f"{mark} {r.name:<{nw}} {deco}"
     else:
-        body = f"{r.mark} {r.name:<{nw}} {installed:<8}  {status}"
+        body = f"{mark} {r.name:<{nw}} {installed:<8}  {status}"
     if mode is None:
         return Text(body)
     box = ("[x]" if ticked else "[ ]") if eligible else "   "
@@ -198,7 +207,7 @@ class MainScreen(Screen):
 
     def compose(self):
         app = self.app
-        yield Static("👨🏻‍💻 Get Haiggoh", id="title")
+        yield Static("", id="title")  # rebuild_rows sets it: it follows the rows' mark column
         yield Static(_MODE_TITLE[None], id="subtitle")
         yield HoverOptionList(id="rows")
         # CSL order (session_picker.py:1043): spacer, then the info box right on the nav
@@ -258,7 +267,7 @@ class MainScreen(Screen):
                     ids.index(state.current.name),
                     row_label(r, r.name in app.ticks, app.mode,
                               app.eligible(r) if app.mode else True, deco=deco,
-                              nw=name_width(app.rows)))
+                              nw=name_width(app.rows), mw=mark_width(app.rows)))
         if "runstatus" in ids:
             ol.replace_option_prompt_at_index(
                 ids.index("runstatus"),
@@ -277,6 +286,11 @@ class MainScreen(Screen):
 
     def rebuild_rows(self):
         app = self.app
+        # user 2026-12-01: the headline's mark sits in the rows' mark column — after the
+        # 4-cell "[x] " box in a mode — so it lines up with get-haiggoh's own row
+        box = "    " if app.mode else ""
+        self.query_one("#title", Static).update(
+            Text(f"{box}{cells.mark_cell('👨🏻‍💻', mark_width(app.rows))} Get Haiggoh"))
         ol = self.query_one("#rows", HoverOptionList)
         before = ol.highlighted
         keep = ol.options[before].id if before is not None and before < ol.option_count else None
@@ -307,7 +321,8 @@ class MainScreen(Screen):
                             r, getattr(self, "_frame", 0), time.monotonic(),
                             getattr(self, "_frames", None) or spinner_frames())
                     options.append(Option(row_label(r, r.name in app.ticks, app.mode, eligible,
-                                                    deco=deco, nw=name_width(app.rows)),
+                                                    deco=deco, nw=name_width(app.rows),
+                                                    mw=mark_width(app.rows)),
                                           id=r.name, disabled=not eligible))
                     if not app.run_active and self.expanded == r.name:
                         options.extend(self._sub_options(r))
@@ -889,13 +904,13 @@ class ItemMenuScreen(ModalScreen):
         self.actions = actions_with_back(spec)
 
     def compose(self):
-        yield Static(self.spec.get("title", self.row.name), id="menu-title")
+        yield Static(cells.fit(self.spec.get("title", self.row.name)), id="menu-title")
         yield OptionList(id="menu-actions")
         yield Static("", id="menu-out")
 
     def on_mount(self):
         ol = self.query_one("#menu-actions", OptionList)
-        ol.add_options([Option(a.get("label", "?"), id=f"act:{i}")
+        ol.add_options([Option(cells.fit(a.get("label", "?")), id=f"act:{i}")
                         for i, a in enumerate(self.actions)])
 
     def on_option_list_option_selected(self, event):
