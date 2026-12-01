@@ -9,12 +9,25 @@ on:
   push:
     branches: [main]
 
+env:
+  # tests/tui/test_menuspec.py shells out to the REAL claude-code-desktop-sync
+  # (bin/desktop-sync --menu-spec), and the zero-skip gate (tests/tui/conftest.py)
+  # fails the run on any skip — so CI must provide that checkout itself; the default
+  # ~/ClaudeWorkspace/... path only exists on the dev machine. Pinned to the latest
+  # release tag; bump the pin when catalog/plugin-extras.json raises spec_min_version.
+  CDS_SRC: ${{ github.workspace }}/cds-src
+
 jobs:
   gate:
     runs-on: macos-latest  # the TUI and its launchers are macOS-only (osascript, Terminal.app)
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: haiggoh/claude-code-desktop-sync
+          ref: v2.1.0
+          path: cds-src
       - uses: actions/setup-python@v5
         with:
           python-version: "3.15"
