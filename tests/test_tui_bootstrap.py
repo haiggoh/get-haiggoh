@@ -88,6 +88,30 @@ class HelpTests(unittest.TestCase):
             r2 = run_script(OPENWIN, ["--bogus"], base_env(d))
             self.assertEqual(r2.returncode, 2)
 
+    def test_open_window_never_hands_terminal_a_sessions_identity(self):
+        # 2026-12-01: a Terminal.app cold-started by a Claude session's osascript keeps that
+        # session's env and gives it to EVERY later window (transcripts silently off). Fails if
+        # osascript receives the identity set; HOME/PATH must survive the scrub.
+        identity = ("CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID", "CLAUDECODE",
+                    "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN",
+                    "CLAUDE_CODE_SESSION_ATTENDED", "CLAUDE_CODE_CHILD_NOTES_DIR", "CLAUDE_PROJECT_DIR")
+        with tempfile.TemporaryDirectory() as d:
+            stubs = Path(d) / "stubs"
+            stubs.mkdir()
+            log = Path(d) / "osascript-env-names.txt"
+            fake = stubs / "osascript"
+            fake.write_text(f'#!/bin/sh\nenv | cut -d= -f1 | sort > "{log}"\nexit 0\n')
+            fake.chmod(0o755)
+            env = {**base_env(d), **{k: "planted" for k in identity}}
+            env["PATH"] = f"{stubs}:{env.get('PATH', os.environ['PATH'])}"
+            r = run_script(OPENWIN, [], env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue(log.exists(), "the stub osascript never ran: the test exercised nothing")
+            names = set(log.read_text().split())
+            self.assertEqual(sorted(set(identity) & names), [], "osascript got the session identity")
+            self.assertIn("PATH", names)
+            self.assertIn("HOME", names)
+
 
 class VenvOverrideTests(unittest.TestCase):
     def test_invalid_venv_override_aborts_naming_it(self):
