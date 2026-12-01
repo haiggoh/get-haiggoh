@@ -17,6 +17,10 @@
 - `tests/test_catalog_parity.py` read its expected descriptions from a private file on one
   machine (`~/.claude/plans/…`), so it errored at collection everywhere else — CI's first run
   found it. It now takes them from the catalog itself, which is what the script compares against.
+- CI provides the `claude-code-desktop-sync` checkout that `tests/tui/test_menuspec.py`'s
+  real-producer test shells out to (`CDS_SRC`, pinned at tag v2.1.0): on a runner the default
+  sibling-checkout path does not exist, and any skip under the zero-skip gate fails the run
+  (CI run 46621270122 ended 251 passed, 1 skipped → exit 1).
 
 ## [0.13.4] — 2026-12-01 — the TUI window never hands Terminal.app a session's identity
 
