@@ -12,6 +12,11 @@
   verbatim — on every pull request and every push to `main`, so a PR merged on GitHub is tested
   before fresh installs pick it up.
 
+### Fixed
+- `tests/test_catalog_parity.py` read its expected descriptions from a private file on one
+  machine (`~/.claude/plans/…`), so it errored at collection everywhere else — CI's first run
+  found it. It now takes them from the catalog itself, which is what the script compares against.
+
 ## [0.13.3] — 2026-12-01 — TUI: report box shares one left edge, brand-mark parser and resumed-op fixes
 
 ### Fixed
