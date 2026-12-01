@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.13.4] — 2026-12-01 — the TUI window never hands Terminal.app a session's identity
+
+### Fixed
+- `get-haiggoh-open-window` runs `osascript` without the Claude session-identity set
+  (`CLAUDE_CODE_CHILD_SESSION`, session id, pid, messaging socket/token, …). A Terminal.app
+  that this call cold-starts keeps the caller's environment and gives it to every later window,
+  where new Claude sessions then ran with transcript saving off. Pinned by a stub `osascript`
+  recording env names with the identity planted (mutation RED).
+
 ## [0.13.3] — 2026-12-01 — TUI: report box shares one left edge, brand-mark parser and resumed-op fixes
 
 ### Fixed
