@@ -27,7 +27,7 @@
 
 - A `shortcuts` entry like `../../x` or `a/b` must be rejected, never written as a path. (Task 1)
 - The existing `~/.local/bin/waypoints` is a symlink; writing "through" it would corrupt the agy script. The overwrite must REPLACE the link. (Task 3)
-- `~/.local/bin` may contain huge binaries (`joyia` is 71 MB); the "is this our shim" check must read a few bytes, not a line. (Task 3)
+- `~/.local/bin` may contain huge binaries (`<gateway-cli>` is 71 MB); the "is this our shim" check must read a few bytes, not a line. (Task 3)
 - Home or cache paths may contain a space; the shim must still resolve and exec. (Task 2)
 - A plugin can be installed with a `shortcuts` entry whose `bin/<name>` is missing or non-executable; it must be ignored, not shimmed. (Task 1)
 - The hook must add shims even when the marketplace is unregistered or the daily refresh failed. (Task 6)
@@ -585,7 +585,7 @@ def test_two_plugins_declaring_one_name_second_is_skipped(world):
 
 
 def test_is_our_shim_reads_bytes_not_lines(world):
-    big = world.bin / "joyia"
+    big = world.bin / "big-cli"
     big.write_bytes(b"\x00" * 5_000_000)   # a huge binary with no newline
     assert s.is_our_shim(str(big)) is False
 
@@ -1421,7 +1421,7 @@ Requires the user's separate permission for each boundary. Nothing above pushes,
 | Write the shim with `open(path, "w")` | Tests that only check "shim exists" pass | Writing through `~/.local/bin/waypoints` corrupts the agy package script | Temp file + `os.replace` | Task 3 `overwrite_replaces_the_link_without_writing_through_it` + mutation (a) |
 | Resolve by `ls | sort | tail -1` | Works today | Picks the stale `get-haiggoh/1.0.0` directory; `1.9.0` beats `1.10.0` lexically | Record first, numeric fallback | Task 2 `record_wins…` and `fallback_picks_highest_numeric…` with mutations |
 | Trust the `shortcuts` text as a path | Normal names work | `../../x` writes outside `~/.local/bin` | `valid_name` on every entry; `render_shim` re-validates | Task 1 invalid-name tests + mutation |
-| Read the first line of every file in `~/.local/bin` | Fine on scripts | Hangs on the 71 MB `joyia` binary | Read 256 bytes | Task 3 `is_our_shim_reads_bytes_not_lines` |
+| Read the first line of every file in `~/.local/bin` | Fine on scripts | Hangs on the 71 MB `<gateway-cli>` binary | Read 256 bytes | Task 3 `is_our_shim_reads_bytes_not_lines` |
 | Run tests against the real `~/.local/bin` | Green | Real shims appear or get replaced | Autouse isolation fixture, `world` fixture | Every receipt shows the real dir untouched (`ls -l ~/.local/bin/waypoints` still an agy link until Task 9) |
 | Hook returns early when the marketplace is unregistered | Old tests pass | Shortcuts never appear offline | Shim step runs before and independent of the nudge | Task 6 test 1 |
 | Hook overwrites on a hunch | None visible | Silent replacement every session | Hook is `policy="skip"` only | Task 6 mutation |
