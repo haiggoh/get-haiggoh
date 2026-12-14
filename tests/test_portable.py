@@ -62,14 +62,23 @@ def test_host_to_portable_file_set_is_pinned():
     sk = PORTABLE / "skills" / "get-haiggoh" / "SKILL.md"
     assert sk.is_file()
     text = sk.read_text(encoding="utf-8")
-    assert "scripts/get-haiggoh.py" in text
-    for rel in ("catalog-parity.py", "get-haiggoh", "get-haiggoh-menu", "get-haiggoh-open-window",
-                "get-haiggoh-tui", "get-haiggoh.py"):
+    # the skill routes through the door; the builder rewrote bin/ -> scripts/ for it
+    assert '"$CLAUDE_PLUGIN_ROOT/scripts/get-haiggoh" plan' in text
+    for rel in ("catalog-parity.py", "gh-door", "get-haiggoh", "get-haiggoh-main.py",
+                "get-haiggoh-menu", "get-haiggoh-menu.py", "get-haiggoh-open-window",
+                "get-haiggoh-open-window.py", "get-haiggoh-tui", "get-haiggoh-tui.py",
+                "get-haiggoh.py"):
         assert (PORTABLE / "scripts" / rel).is_file(), rel
         assert (PORTABLE / "scripts" / rel).read_bytes() == (ROOT / "bin" / rel).read_bytes(), rel
+    for rel in ("door.sh", "door-uv.sh", "needs", "door-kit.json"):
+        assert (PORTABLE / "lib" / "door" / rel).is_file(), rel
+        assert (PORTABLE / "lib" / "door" / rel).read_bytes() == (ROOT / "lib" / "door" / rel).read_bytes(), rel
     assert (PORTABLE / "get_haiggoh_core.py").read_bytes() == (ROOT / "get_haiggoh_core.py").read_bytes()
     for rel in ("hooks/hooks.json", "hooks/check-installed.py"):
         assert (PORTABLE / rel).is_file(), rel
+    # the portable hook routes through the door at its portable path (TRANSFORMS)
+    ph = (PORTABLE / "hooks" / "hooks.json").read_text(encoding="utf-8")
+    assert "scripts/gh-door" in ph and "bin/gh-door" not in ph
 
 
 def test_portable_closure_complete_and_no_escapes():

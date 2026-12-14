@@ -1,0 +1,228 @@
+#!/bin/sh
+# bin/door-kit — vendor a named kit (lib/<kit>/, default door) into a repo, and verify the
+# vendored copy later. Other repos vendor the kit as a self-contained copy; this is how the
+# copy is stamped and how drift gets caught (contract: lib/spawn/CONTRACT.md §5).
+#
+# Usage:
+#   door-kit vendor [--kit NAME] <repo>
+#                            copy lib/NAME/* from this checkout into <repo>/lib/NAME/ and write
+#                            <repo>/lib/NAME/door-kit.json = {"source": "run-to-completion",
+#                            "kit": NAME, "kit_version": <this checkout's plugin.json version>,
+#                            "sha256": {"<file>": "<sha256>", ...}} over the copied files.
+#                            --kit defaults to door (unchanged behaviour for existing users).
+#   door-kit check [--kit NAME] [--against RTC_ROOT] <repo>
+#                            exit 0 while every file listed in <repo>/lib/NAME/door-kit.json
+#                            still matches its sha256; exit 1 naming each drifted or missing
+#                            file; exit 2 when there is no door-kit.json. With --against
+#                            RTC_ROOT, also compare against RTC_ROOT/lib/NAME/: exit 3 naming
+#                            each file that matches the manifest but differs from the source
+#                            (or that only the source has), exit 4 when RTC_ROOT/lib/NAME/ is
+#                            missing or unreadable (path named). --kit defaults to door.
+#
+# Exits: 0 ok · 1 check found drift · 2 usage / bad arguments / no manifest / no checksum
+# tool · 3 stale vs --against · 4 --against source unavailable. Release gates fail on 1-4.
+# Arguments are parsed before any work; an unknown subcommand or flag prints usage on stderr
+# and exits 2. --help prints usage and exits 0.
+
+set -u
+
+print_usage() {
+  printf '%s\n' \
+'usage: door-kit vendor [--kit NAME] <repo>
+       door-kit check [--kit NAME] [--against RTC_ROOT] <repo>
+
+vendor copies lib/NAME/* from this checkout into <repo>/lib/NAME/ and writes
+<repo>/lib/NAME/door-kit.json ("source": "run-to-completion", "kit": NAME, "kit_version":
+this checkout version, plus the sha256 of every copied file); --kit defaults to door.
+
+check exits 0 while every file listed in <repo>/lib/NAME/door-kit.json still matches its
+sha256, exits 1 naming each drifted or missing file, exits 2 when there is no door-kit.json.
+With --against RTC_ROOT it also compares against RTC_ROOT/lib/NAME/: exit 3 names each file
+that matches the manifest but differs from the source (or that only the source has), exit 4
+when RTC_ROOT/lib/NAME/ is missing or unreadable. --kit defaults to door.
+
+exits: 0 ok, 1 drift, 2 usage/no manifest, 3 stale vs --against, 4 --against unavailable.'
+}
+
+sum_of() {  # sum_of <file> — print the file's sha256 hex; exit 2 with a reason when no
+            # checksum tool is on PATH
+  if command -v shasum >/dev/null 2>&1; then
+    _dk_sum=$(shasum -a 256 "$1") || return 1
+  elif command -v sha256sum >/dev/null 2>&1; then
+    _dk_sum=$(sha256sum "$1") || return 1
+  else
+    printf '%s\n' "door-kit: needs shasum or sha256sum on PATH to read or record checksums" >&2
+    exit 2
+  fi
+  printf '%s\n' "${_dk_sum%%[!0-9a-f]*}"
+}
+
+case ${1:-} in
+  -h|--help) print_usage; exit 0 ;;
+esac
+if [ $# -lt 1 ]; then
+  print_usage >&2
+  exit 2
+fi
+case $1 in
+  vendor|check) _dk_cmd=$1 ;;
+  *)
+    printf '%s\n' "door-kit: unknown subcommand or flag: $1" >&2
+    print_usage >&2
+    exit 2
+    ;;
+esac
+shift
+_dk_kit_flag=
+_dk_against=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --kit)
+      if [ $# -lt 2 ]; then
+        printf '%s\n' "door-kit: --kit needs a kit name" >&2; print_usage >&2; exit 2
+      fi
+      case $2 in
+        */*|.*|"")
+          printf '%s\n' "door-kit: bad kit name: $2" >&2; print_usage >&2; exit 2 ;;
+      esac
+      _dk_kit_flag=$2; shift 2 ;;
+    --against)
+      if [ $# -lt 2 ]; then
+        printf '%s\n' "door-kit: --against needs a path" >&2; print_usage >&2; exit 2
+      fi
+      _dk_against=$2; shift 2 ;;
+    -h|--help) print_usage; exit 0 ;;
+    --) shift; break ;;
+    -*)
+      printf '%s\n' "door-kit: unknown subcommand or flag: $1" >&2
+      print_usage >&2
+      exit 2
+      ;;
+    *) break ;;
+  esac
+done
+if [ $# -ne 1 ]; then
+  print_usage >&2
+  exit 2
+fi
+_dk_repo=$1
+if [ "$_dk_cmd" = vendor ] && [ -n "$_dk_against" ]; then
+  printf '%s\n' "door-kit: vendor takes no --against" >&2
+  print_usage >&2
+  exit 2
+fi
+if [ ! -d "$_dk_repo" ]; then
+  printf '%s\n' "door-kit: $_dk_repo is not a directory" >&2
+  exit 2
+fi
+_dk_dir=$(dirname -- "$0")
+_dk_root=$(CDPATH='' cd "$_dk_dir/.." && pwd) || exit 2
+_dk_kit=${_dk_kit_flag:-door}
+
+if [ "$_dk_cmd" = vendor ]; then
+  _dk_src="$_dk_root/lib/$_dk_kit"
+  _dk_dst="$_dk_repo/lib/$_dk_kit"
+  if [ ! -d "$_dk_src" ]; then
+    printf '%s\n' "door-kit: the kit's own lib/$_dk_kit is missing at $_dk_src" >&2
+    exit 2
+  fi
+  _dk_pjson="$_dk_root/.claude-plugin/plugin.json"
+  if [ ! -f "$_dk_pjson" ]; then
+    printf '%s\n' "door-kit: no .claude-plugin/plugin.json at $_dk_root to stamp kit_version from" >&2
+    exit 2
+  fi
+  _dk_version=$(sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' "$_dk_pjson" | head -n 1)
+  if [ -z "$_dk_version" ]; then
+    printf '%s\n' "door-kit: no version found in $_dk_pjson" >&2
+    exit 2
+  fi
+  mkdir -p "$_dk_dst" || exit 2
+  _dk_entries=
+  _dk_sep=
+  for _dk_f in "$_dk_src"/*; do
+    [ -f "$_dk_f" ] || continue
+    _dk_name=${_dk_f##*/}
+    [ "$_dk_name" = door-kit.json ] && continue
+    cp "$_dk_f" "$_dk_dst/$_dk_name" || exit 2
+    _dk_sum=$(sum_of "$_dk_dst/$_dk_name") || exit 2
+    _dk_entries="$_dk_entries$_dk_sep    \"$_dk_name\": \"$_dk_sum\""
+    _dk_sep=',
+'
+  done
+  printf '{\n  "source": "run-to-completion",\n  "kit": "%s",\n  "kit_version": "%s",\n  "sha256": {\n%s\n  }\n}\n' \
+    "$_dk_kit" "$_dk_version" "$_dk_entries" > "$_dk_dst/door-kit.json" || exit 2
+  printf '%s\n' "vendored the $_dk_kit kit into $_dk_dst (source: run-to-completion $_dk_version)"
+  exit 0
+fi
+
+# check
+_dk_dst="$_dk_repo/lib/$_dk_kit"
+_dk_manifest="$_dk_dst/door-kit.json"
+if [ ! -f "$_dk_manifest" ]; then
+  _dk_hint="door-kit vendor $_dk_repo"
+  if [ -n "$_dk_kit_flag" ]; then _dk_hint="door-kit vendor --kit $_dk_kit_flag $_dk_repo"; fi
+  printf '%s\n' "door-kit: no manifest at $_dk_manifest — run: $_dk_hint" >&2
+  exit 2
+fi
+_dk_entries=$(sed -n 's/^ *"\([^"]*\)": *"\([0-9a-f]\{64\}\)".*/\1 \2/p' "$_dk_manifest")
+_dk_bad=0
+while IFS= read -r _dk_entry; do
+  [ -n "$_dk_entry" ] || continue
+  _dk_name=${_dk_entry%% *}
+  _dk_want=${_dk_entry#* }
+  if [ ! -f "$_dk_dst/$_dk_name" ]; then
+    printf '%s\n' "missing: $_dk_name (listed in door-kit.json)"
+    _dk_bad=1
+  else
+    _dk_got=$(sum_of "$_dk_dst/$_dk_name") || exit 2
+    if [ "$_dk_got" != "$_dk_want" ]; then
+      printf '%s\n' "drifted: $_dk_name (door-kit.json says $_dk_want, the file is $_dk_got)"
+      _dk_bad=1
+    fi
+  fi
+done <<EOF
+$_dk_entries
+EOF
+if [ "$_dk_bad" = 1 ]; then
+  exit 1
+fi
+
+# staleness vs --against — only reached when every vendored file still matches the manifest
+if [ -n "$_dk_against" ]; then
+  _dk_asrc="$_dk_against/lib/$_dk_kit"
+  if [ ! -d "$_dk_asrc" ] || [ ! -r "$_dk_asrc" ]; then
+    printf '%s\n' "door-kit: --against source unavailable: $_dk_asrc (no readable lib/$_dk_kit there)" >&2
+    exit 4
+  fi
+  _dk_stale=0
+  while IFS= read -r _dk_entry; do
+    [ -n "$_dk_entry" ] || continue
+    _dk_name=${_dk_entry%% *}
+    _dk_want=${_dk_entry#* }
+    if [ ! -f "$_dk_asrc/$_dk_name" ]; then
+      printf '%s\n' "stale: $_dk_name (in door-kit.json but missing from $_dk_asrc)"
+      _dk_stale=1
+    else
+      _dk_got=$(sum_of "$_dk_asrc/$_dk_name") || exit 2
+      if [ "$_dk_got" != "$_dk_want" ]; then
+        printf '%s\n' "stale: $_dk_name (door-kit.json $_dk_want, $_dk_asrc has $_dk_got)"
+        _dk_stale=1
+      fi
+    fi
+  done <<EOF
+$_dk_entries
+EOF
+  for _dk_f in "$_dk_asrc"/*; do
+    [ -f "$_dk_f" ] || continue
+    _dk_name=${_dk_f##*/}
+    [ "$_dk_name" = door-kit.json ] && continue
+    if ! printf '%s\n' "$_dk_entries" | sed 's/ .*//' | grep -qx -- "$_dk_name"; then
+      printf '%s\n' "stale: $_dk_name (in $_dk_asrc but not vendored)"
+      _dk_stale=1
+    fi
+  done
+  if [ "$_dk_stale" = 1 ]; then
+    exit 3
+  fi
+fi
+exit 0

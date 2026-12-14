@@ -1,0 +1,194 @@
+#!/bin/sh
+# gh-door — the floor door for every get-haiggoh entry (the SessionStart hook and the
+# bin/get-haiggoh* wrappers). POSIX sh + bash 3.2 safe, and no python3 without the Command
+# Line Tools (/usr/bin/python3 is then only Apple's installer shim, which door_need_python
+# never executes). A door either works or prints ONE reason naming a root-free route.
+#
+# Usage: gh-door [--hook] [--tui] [--reask] <entry> [args...]
+#   --hook   non-interactive caller (hooks.json): missing Python -> ONE reason once per
+#            session on STDOUT, exit 0, so the session never breaks; never downloads.
+#   --tui    the entry is the TUI bootstrap (bin/get-haiggoh-tui.py): --help/--check exec
+#            directly; a real run needs a terminal and, when the private venv is not set up
+#            yet, ONE confirmation (size named, remembered per session; --reask resets it)
+#            gates the bootstrap download; non-TTY -> ONE reason on stderr, exit 1.
+#   --reask  forget the remembered TUI bootstrap confirmation (visible reset)
+#   <entry>  root-relative path of the real Python entry (e.g. hooks/check-installed.py)
+#   args     forwarded UNPARSED to the entry (shim contract): the entry owns the parser,
+#            so its --help prints its own usage and a bad flag exits 2 from it.
+# shellcheck shell=sh
+set -u
+
+usage() {
+  cat <<'EOF'
+Usage: gh-door [--hook] [--tui] [--reask] <entry> [args...]
+
+Floor door for get-haiggoh (lib/door kit). The real Python entry is <entry> (root-relative);
+args after it are forwarded unparsed to the entry.
+  --hook    non-interactive: missing Python -> one reason once per session on stdout, exit 0
+  --tui     TUI bootstrap entry: terminal + one confirmation gate the private-venv download
+  --reask   reset the remembered TUI bootstrap confirmation
+  -h, --help  this usage
+EOF
+}
+
+# ROOT resolution, floor-safe: chase symlinks with readlink when on PATH, else a pure-builtin
+# parse of `ls -l` (ls lives in /bin; readlink may not — joyia-keyswitch 0.5.2 measured the
+# crash when the chase silently skipped). Hop-capped against symlink cycles.
+SELF=$0
+_hops=0
+while [ -L "$SELF" ] && [ "$_hops" -lt 10 ]; do
+  _hops=$((_hops+1))
+  case $SELF in */*) _dir=${SELF%/*} ;; *) _dir=. ;; esac
+  if command -v readlink >/dev/null 2>&1; then
+    LINK=$(readlink "$SELF")
+  else
+    _lsout=$(ls -l "$SELF" 2>/dev/null) || break
+    case $_lsout in
+      *" -> "*) LINK=${_lsout##* -> } ;;
+      *) break ;;
+    esac
+  fi
+  case $LINK in
+    /*) SELF=$LINK ;;
+    *)  SELF=$_dir/$LINK ;;   # bare or relative target: join the LINK's directory, never drop it
+  esac
+done
+case $SELF in
+  */*) SELF_DIR=${SELF%/*} ;;
+  *)   SELF_DIR=. ;;
+esac
+ROOT=$(cd "$SELF_DIR/.." && pwd)
+# The kit must exist once ROOT is right; if not, ONE reason naming the install route — never
+# the raw source crash (floor classifier reads that as CRASH). Matches `needs <token>:`.
+if [ ! -f "$ROOT/lib/door/door.sh" ] || [ ! -f "$ROOT/lib/door/door-uv.sh" ]; then
+  printf 'get-haiggoh: needs door-kit: %s/lib/door/door.sh is missing (install or symlink broken); reinstall the get-haiggoh plugin (get-haiggoh apply) or run from the repo checkout\n' "$ROOT" >&2
+  exit 1
+fi
+# shellcheck disable=SC1091  # sourced at runtime from the resolved repo root
+. "$ROOT/lib/door/door.sh"
+# shellcheck disable=SC1091  # door_need_uv + DOOR_UV_VERSION for the private-uv route
+. "$ROOT/lib/door/door-uv.sh"
+
+# shellcheck disable=SC2034  # read by the sourced door.sh, not by this file
+DOOR_PROG=get-haiggoh
+# shellcheck disable=SC2034
+DOOR_INTERACTIVE="get-haiggoh (run once on a terminal to fetch a private Python, no admin rights)"
+
+MODE=cli; TUI=0; REASK=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    --hook) MODE=hook; shift ;;
+    --tui) TUI=1; shift ;;
+    --reask) REASK=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    --*) usage >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+[ $# -ge 1 ] || { usage >&2; exit 2; }
+ENTRY=$1; shift
+case $ENTRY in
+  /*|*..*) printf 'gh-door: entry must be root-relative, got: %s\n' "$ENTRY" >&2; usage >&2; exit 2 ;;
+esac
+ENTRY=$ROOT/$ENTRY
+if [ ! -f "$ENTRY" ]; then
+  printf 'gh-door: entry not found: %s\n' "$ENTRY" >&2
+  exit 2
+fi
+
+# Python >= 3.9 FIRST — door_need_python never executes the CLT-less Apple shim.
+out=$(door_need_python 3.9 2>&1); rc=$?
+py=
+case $rc in
+  0) py=$out ;;
+  2) printf '%s\n' "$out" >&2; exit 2 ;;  # DOOR_PYTHON set-but-invalid: fail loudly
+  *) reason=$out ;;
+esac
+
+# A private uv-fetched Python from an earlier interactive run is reused without asking again
+# (uv python find never downloads); PATH and CLT Python still win.
+if [ -z "$py" ]; then
+  _gh_uv=${DOOR_HOME:-$HOME/.local/share/door-kit}/uv-$DOOR_UV_VERSION/uv
+  if [ -x "$_gh_uv" ] && _gh_py=$("$_gh_uv" python find 3.9 2>/dev/null); then
+    py=$_gh_py
+  fi
+fi
+
+if [ -z "$py" ] && [ "$MODE" != "hook" ] && door_is_tty; then
+  MARK="${TMPDIR:-/tmp}/door-once-${DOOR_SESSION:-$PPID}/uv-offer"
+  if [ ! -e "$MARK" ]; then
+    printf '%s\n' 'get-haiggoh: needs Python >= 3.9. Fetch a private Python via uv (~20 MB, no admin rights)? [y/N]' >&2
+    read -r ans || ans=
+    mkdir -p "$(dirname "$MARK")" 2>/dev/null
+    : > "$MARK" 2>/dev/null
+    case $ans in
+      [yY]|[yY][eE][sS])
+        # Only stdout is captured: fd 2 stays the terminal, so door_need_uv's door_is_tty
+        # check still sees a real tty inside $(...) — and on failure its ONE reason goes
+        # straight to the user's stderr.
+        if uv=$(DOOR_ALLOW_INSTALL=1 door_need_uv); then
+          "$uv" python install 3.9 >/dev/null 2>&1 || true
+          # stdout only: a stderr warning from uv must not pollute the python path
+          if py_out=$("$uv" python find 3.9 2>/dev/null); then
+            py=$py_out
+          else
+            printf '%s\n' "gh-door: uv is installed but 'uv python find 3.9' found no Python 3.9 — run 'uv python install 3.9' once on a terminal" >&2
+            exit 1
+          fi
+        fi ;;
+    esac
+  fi
+fi
+
+if [ -z "$py" ]; then
+  if [ "$MODE" = "hook" ]; then
+    # Once per session, to STDOUT with exit 0: a hook's stdout with exit 0 is displayed
+    # (never breaks the session), and the floor probe classifies it WORKS, not SILENT.
+    # A hook never downloads anything.
+    door_once "python-${ENTRY##*/}" "$reason" 2>&1
+    exit 0
+  fi
+  printf '%s\n' "$reason" >&2
+  exit 1
+fi
+
+PYDIR=$(dirname "$py")
+
+if [ "$TUI" = 1 ]; then
+  # --help/--check never bootstrap — they exec directly (the floor probe's WORKS at CLT).
+  for a in "$@"; do
+    case $a in
+      --help|-h|--check) door_exec "$PYDIR" "$py" "$ENTRY" "$@" ;;
+    esac
+  done
+  # A real TUI run is interactive: non-TTY gets ONE reason, never a download.
+  if ! door_is_tty; then
+    printf '%s\n' 'get-haiggoh-tui: needs terminal: the TUI is interactive — run get-haiggoh on a terminal' >&2
+    exit 1
+  fi
+  # venv already set up -> no download, no confirmation needed
+  if "$py" "$ENTRY" --check >/dev/null 2>&1; then
+    door_exec "$PYDIR" "$py" "$ENTRY" "$@"
+  fi
+  # Bootstrap gates on ONE confirmation per session (size named); the answer is remembered
+  # in the marker file, --reask clears it (visible reset). A remembered/declined "no" runs
+  # the entry with GET_HAIGGOH_NO_UV_DOWNLOAD=1 so it falls back to the plain menu with the
+  # reason instead of downloading — setup never dead-ends.
+  MARK="${TMPDIR:-/tmp}/door-once-${DOOR_SESSION:-$PPID}/tui-bootstrap-offer"
+  if [ "$REASK" = 1 ]; then rm -f "$MARK"; fi
+  if [ ! -e "$MARK" ]; then
+    printf '%s\n' 'get-haiggoh: the TUI needs a private venv (downloads a pinned uv, ~20 MB, plus the pins; no admin rights). Set it up now? [y/N]' >&2
+    read -r ans || ans=
+    mkdir -p "$(dirname "$MARK")" 2>/dev/null
+    case $ans in
+      [yY]|[yY][eE][sS]) printf 'yes' > "$MARK" 2>/dev/null ;;
+      *) printf 'no' > "$MARK" 2>/dev/null ;;
+    esac
+  fi
+  if [ "$(cat "$MARK" 2>/dev/null)" != "yes" ]; then
+    GET_HAIGGOH_NO_UV_DOWNLOAD=1
+    export GET_HAIGGOH_NO_UV_DOWNLOAD
+  fi
+fi
+
+door_exec "$PYDIR" "$py" "$ENTRY" "$@"

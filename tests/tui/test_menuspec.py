@@ -168,7 +168,10 @@ class DesktopSyncCatalogEntry(unittest.TestCase):
     def test_real_producer_spec_validates(self):
         # The REAL desktop-sync answers the probe with a spec OUR validator accepts. Skips loudly
         # without a claude-code-desktop-sync checkout at >= 2.0.1 (set CDS_SRC).
-        exe = CDS_SRC / "bin" / "desktop-sync"
+        # since cds 2.1.1 bin/desktop-sync is the sh door; the real producer is its .py entry
+        exe = CDS_SRC / "bin" / "desktop-sync.py"
+        if not exe.is_file():
+            exe = CDS_SRC / "bin" / "desktop-sync"
         if not exe.is_file():
             self.skipTest("no claude-code-desktop-sync checkout at %s (set CDS_SRC)" % CDS_SRC)
         # since cds 2.1.1 bin/desktop-sync is the sh door wrapper, not Python; the Python

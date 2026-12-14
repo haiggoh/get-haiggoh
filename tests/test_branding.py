@@ -44,7 +44,7 @@ class CliBrandingTests(unittest.TestCase):
         # user amendment 2026-10-31: interactive menus restyle to a branded title
         # (emoji + name) with a subtitle, csl-style; the === rule is fixed-width so
         # the ZWJ mark needs no width correction
-        r = subprocess.run([sys.executable, str(ROOT / "bin" / "get-haiggoh-menu")],
+        r = subprocess.run([sys.executable, str(ROOT / "bin" / "get-haiggoh-menu.py")],
                            input="5\n", capture_output=True, text=True, timeout=15)
         lines = [ln for ln in r.stdout.splitlines() if ln.strip()]
         self.assertEqual(lines[0], f"{MARK} Get Haiggoh")
@@ -57,7 +57,7 @@ class FallbackNoticeTests(unittest.TestCase):
     """Colleague feedback 2026-11-25: when get-haiggoh-tui falls back to the plain menu,
     the menu must say WHY under its banner (the one-line stderr notice scrolls away)."""
 
-    MENU = ROOT / "bin" / "get-haiggoh-menu"
+    MENU = ROOT / "bin" / "get-haiggoh-menu.py"
 
     def run_menu(self, extra_env):
         import os

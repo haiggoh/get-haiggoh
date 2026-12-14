@@ -108,7 +108,7 @@ class LoadingFrameTests(unittest.TestCase):
     def test_first_bytes_on_a_tty_are_the_loading_frame(self):
         with tempfile.TemporaryDirectory() as d:
             env = dict(os.environ, GET_HAIGGOH_TUI_VENV=str(_fake_venv(d)))
-            out = _pty_run([sys.executable, str(ROOT / "bin" / "get-haiggoh-tui")], env)
+            out = _pty_run([sys.executable, str(ROOT / "bin" / "get-haiggoh-tui.py")], env)
             text = out.decode("utf-8", "replace")
             self.assertTrue(text.startswith("\x1b[?1049h"), repr(text[:40]))
             self.assertIn("⏳ loading ...", text)
@@ -117,7 +117,7 @@ class LoadingFrameTests(unittest.TestCase):
     def test_pipe_gets_no_escape_bytes(self):
         with tempfile.TemporaryDirectory() as d:
             env = dict(os.environ, GET_HAIGGOH_TUI_VENV=str(_fake_venv(d)))
-            r = subprocess.run([sys.executable, str(ROOT / "bin" / "get-haiggoh-tui")],
+            r = subprocess.run([sys.executable, str(ROOT / "bin" / "get-haiggoh-tui.py")],
                                env=env, capture_output=True, text=True, timeout=20)
             self.assertEqual(r.stdout, "STUB-TUI\n")
 

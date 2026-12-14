@@ -22,7 +22,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 SPAWN_SH = REPO / "lib" / "spawn" / "spawn.sh"
 TLS_TRUST = REPO / "lib" / "tls" / "tls_trust.py"
-OPENWIN = REPO / "bin" / "get-haiggoh-open-window"
+OPENWIN = REPO / "bin" / "get-haiggoh-open-window.py"   # the .py entry; the extensionless one is main's sh door wrapper
 
 # The same set bin/get-haiggoh-open-window scrubs: a cold-started Terminal.app keeps its
 # parent's env and hands it to EVERY later window, so a Claude session's identity must never

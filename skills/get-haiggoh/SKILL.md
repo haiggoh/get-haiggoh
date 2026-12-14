@@ -9,13 +9,15 @@ Installs/updates every published `haiggoh` Claude Code plugin from one place.
 
 ## Procedure
 
-1. Run `python3 "$CLAUDE_PLUGIN_ROOT/bin/get-haiggoh.py" plan` (or the bare `get-haiggoh.py plan`
-   if it's on the Bash-tool PATH via `bin/` injection).
+1. Run `"$CLAUDE_PLUGIN_ROOT/bin/get-haiggoh" plan` (or the bare `get-haiggoh plan` if it's
+   on the Bash-tool PATH via `bin/` injection). The `bin/` scripts are floor doors
+   (`lib/door` kit): on a Mac without the Command Line Tools they print ONE reason naming
+   the root-free install route instead of crashing.
 2. Show the user the plan output verbatim.
 3. If it says "Nothing to do", stop there -- no further action needed.
 4. Otherwise, **ask for explicit confirmation** before proceeding -- installing/updating
    plugins is a visible, effectful action. Do not run `apply` without it.
-5. On confirmation, run `get-haiggoh.py apply` and report the per-plugin install/update
+5. On confirmation, run `get-haiggoh apply` and report the per-plugin install/update
    results verbatim (including any failures) back to the user.
 6. If the user says to skip a specific plugin instead of installing/updating it, record
    that in `~/.claude/.get-haiggoh-skip.json` (a flat JSON object: `{"<plugin-name>":
