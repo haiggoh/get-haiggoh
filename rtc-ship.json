@@ -6,5 +6,10 @@
   "changelog": "CHANGELOG.md",
   "refresh_plugin": "get-haiggoh",
   "require_default_branch_checkout": true,
-  "test_cmd": "pytest -q -n auto tests -p no:cacheprovider && GET_HAIGGOH_REQUIRE_TEXTUAL=1 \"$HOME/.local/share/get-haiggoh/tui-venv/bin/python\" -m pytest -q -rs tests/tui -p no:cacheprovider"
+  "test_cmd": "pytest -q -n auto tests -p no:cacheprovider && GET_HAIGGOH_REQUIRE_TEXTUAL=1 \"$HOME/.local/share/get-haiggoh/tui-venv/bin/python\" -m pytest -q -rs tests/tui -p no:cacheprovider",
+
+  "_comment_policy": "Ship policy set 2026-12-14 to the verified user grant (transcript 4e07a35f line 2542: \"Full ship, all four\") — merge to main, tag, GitHub release, plugin refresh; lint findings block the release umbrella.",
+  "release_mode": "full-ship",
+  "release_marks": "tags-and-releases",
+  "found_lint": "umbrella"
 }
