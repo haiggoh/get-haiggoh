@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.13.7] — 2026-12-14 — floor doors: every entry works or fails with one root-free reason at the base floor
+
+- (release notes go here)
+
 ## [0.13.6] — 2026-12-01 — Guard: the TUI must start from the committed tree; CI runs the gate on PRs
 
 ### Added

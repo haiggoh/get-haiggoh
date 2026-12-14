@@ -236,11 +236,33 @@ good use — holding consumers at a known-good version after a bad release — w
 deliberate, visible act with an obvious removal trigger. Reaching for it to avoid a merge
 trades a one-line merge for silent, published, mutable state.
 
+## Requirements and floor
+
+Every door runs at the base floor of an untouched Mac (POSIX sh, bash 3.2, **no** Command
+Line Tools — `/usr/bin/python3` is then only Apple's installer shim and is never executed):
+
+| feature | needs | on the floor | root-free route |
+|---|---|---|---|
+| SessionStart hook (`hooks/check-installed.py` via `bin/gh-door --hook`) | Python ≥ 3.9, POSIX sh | no Python: ONE reason once per session on stdout, exit 0 (the session never breaks, never downloads); with Python: works | `xcode-select --install`, or run `get-haiggoh` once on a terminal to fetch a private Python via uv (~20 MB, no admin rights) |
+| `get-haiggoh [plan|apply|shims|…]` (`bin/get-haiggoh` door → `bin/get-haiggoh-main.py` → `bin/get-haiggoh.py`) | Python ≥ 3.9, POSIX sh | no Python, no TTY: ONE reason on stderr, exit 1; on a TTY: offers the private-uv fetch once per session; with Python: full CLI | same as above |
+| `get-haiggoh-menu` / `get-haiggoh-open-window` (doors → their `.py` entries) | Python ≥ 3.9, POSIX sh | same door contract | same as above |
+| `get-haiggoh-tui` (door `--tui` → `bin/get-haiggoh-tui.py`) | Python ≥ 3.9 to start, ≥ 3.10 for the TUI venv, a terminal | no Python: ONE reason; non-TTY run: `needs terminal:` reason; on a TTY the private-venv bootstrap (pinned uv ~20 MB + pins) runs only after ONE confirmation per session (`--reask` resets it); `--help`/`--check` always work | CLT, or any Python ≥ 3.10, or the door's confirmed uv fetch (no admin rights) |
+| generated PATH shims (`~/.local/bin/<cmd>`, from `get_haiggoh_shims.py`) | bash, ls, test — no python3 | resolve the installed plugin by a pure-sh cache scan and exec the plugin's door, which prints the reason above; plugin missing: `needs plugin:` reason — never CRASH 127 | `get-haiggoh apply` to install the plugin |
+
+Full compatibility at the floor: **yes** — every door WORKs or prints ONE reason naming the
+dependency and its root-free route (never SILENT, never CRASH). The vendored door kit
+(`lib/door/`, checksum-pinned in `lib/door/door-kit.json`) makes the doors bash-3.2 / POSIX-sh
+safe; `rtc-ship.json` declares `python_floor: "3.9"` and `shell_floor: "3.2"`, enforced by
+`tests/test_doors.sh` (floor probes) and `tests/test_doors.py` (routing, reason paths,
+never-downloads) at ship time.
+
 ## What's in this repo
 
-- `bin/get-haiggoh` — the `get-haiggoh` command (opens the menu, or runs `plan`/`apply`/`shims`)
-- `bin/get-haiggoh-tui` — the full-screen menu; builds its own private Python environment on first run
-- `bin/get-haiggoh-menu` — the plain numbered menu it falls back to
+- `bin/gh-door` — the shared floor door every entry routes through (`lib/door` kit)
+- `bin/get-haiggoh` — the `get-haiggoh` command (sh door → `bin/get-haiggoh-main.py`)
+- `bin/get-haiggoh-tui` — the full-screen menu (sh door → `bin/get-haiggoh-tui.py`; builds its
+  own private Python environment on first run, after one confirmation on a terminal)
+- `bin/get-haiggoh-menu` — the plain numbered menu it falls back to (sh door → `.py` entry)
 - `bin/get-haiggoh.py` — the command-line engine behind all of them
 - `.claude-plugin/marketplace.json` — the haiggoh marketplace catalog itself
 
