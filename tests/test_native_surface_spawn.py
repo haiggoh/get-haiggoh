@@ -29,7 +29,8 @@ OPENWIN = REPO / "bin" / "get-haiggoh-open-window.py"   # the .py entry; the ext
 # reach the opener (2026-12-01: windows silently ran with transcripts off).
 IDENTITY = ("CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID", "CLAUDECODE",
             "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN",
-            "CLAUDE_CODE_SESSION_ATTENDED", "CLAUDE_CODE_CHILD_NOTES_DIR", "CLAUDE_PROJECT_DIR")
+            "CLAUDE_CODE_SESSION_ATTENDED", "CLAUDE_CODE_CHILD_NOTES_DIR", "CLAUDE_PROJECT_DIR",
+            "CLAUDE_ENV_FILE")   # must equal get_haiggoh_core.SESSION_IDENTITY_VARS (M2 QC 2026-12-14)
 
 
 def sink_records(sink):
@@ -243,6 +244,33 @@ def test_ship_gate_wires_both_kits():
     ship = json.loads((REPO / "rtc-ship.json").read_text(encoding="utf-8"))
     assert any("door-kit" in str(v) for k, v in ship.items() if k.startswith("_comment")), \
         "rtc-ship.json must document the door-kit gate"
+    # M2 QC 2026-12-14: a missing kit manifest must FAIL, never skip (a gate that covers
+    # nothing looks identical to a clean gate) — no skip-when-absent wrapper remains
+    assert "[ -f lib/spawn/door-kit.json ] || [ -f lib/tls/door-kit.json ]" not in pf
+    assert 'if [ ! -f "lib/$_kit/door-kit.json" ]' in pf
+
+
+def test_ship_gate_propagates_a_failing_door_kit_rc(tmp_path):
+    """M2 QC 2026-12-14: the gate must exit with door-kit's rc — a fake RTC_ROOT whose
+    door-kit exits 3 makes a swallowed rc observable without touching the vendored kit."""
+    import subprocess as sp
+    binp = tmp_path / "bin"
+    binp.mkdir()
+    dk = binp / "door-kit"
+    dk.write_text("#!/bin/sh\nexit 3\n")
+    dk.chmod(0o755)
+    env = dict(os.environ)
+    env["RTC_ROOT"] = str(tmp_path)
+    r = sp.run(["bash", str(REPO / ".rtc" / "pre-flight.sh")], cwd=str(REPO), env=env,
+               capture_output=True, text=True, timeout=60)
+    assert r.returncode == 3, f"gate must exit with door-kit's rc 3, got {r.returncode}: {r.stderr}"
+
+
+def test_identity_set_matches_the_plan_wide_eleven_vars():
+    import get_haiggoh_core as c
+    assert set(IDENTITY) == set(c.SESSION_IDENTITY_VARS), \
+        "the test tuple and the core set must be the same 11 vars (M2 QC 2026-12-14)"
+    assert "CLAUDE_ENV_FILE" in c.SESSION_IDENTITY_VARS
 
 
 def test_door_kit_check_clean_against_rtc_source():

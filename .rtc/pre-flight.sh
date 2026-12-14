@@ -23,26 +23,31 @@ esac
 
 set -uo pipefail
 
-if [ -f lib/spawn/door-kit.json ] || [ -f lib/tls/door-kit.json ]; then
-  RTC_ROOT="${RTC_ROOT:-}"
-  if [ -z "$RTC_ROOT" ]; then
-    _common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
-    if [ -n "$_common" ] && [ "$(basename "$_common")" = ".git" ]; then
-      RTC_ROOT="$(dirname "$(dirname "$_common")")/run-to-completion"
-    fi
-  fi
-  if [ -z "$RTC_ROOT" ] || [ ! -x "$RTC_ROOT/bin/door-kit" ]; then
-    echo "✖ vendored kits present but the run-to-completion source is unavailable (RTC_ROOT=${RTC_ROOT:-<unresolved>}, no bin/door-kit) — FAIL (release gate; set RTC_ROOT to the run-to-completion checkout)" >&2
+# A missing kit manifest is a hard FAIL, never a skip (M2 QC 2026-12-14): a gate
+# that covers nothing looks identical to a clean gate.
+for _kit in spawn tls; do
+  if [ ! -f "lib/$_kit/door-kit.json" ]; then
+    echo "✖ lib/$_kit/door-kit.json is missing — the vendored kit must ship with the release; re-vendor with: \$RTC_ROOT/bin/door-kit vendor --kit $_kit ." >&2
     exit 1
   fi
-  _dk_rc=0
-  for _kit in spawn tls; do
-    [ -f "lib/$_kit/door-kit.json" ] || continue
-    "$RTC_ROOT/bin/door-kit" check --kit "$_kit" --against "$RTC_ROOT" . || _dk_rc=$?
-  done
-  if [ "$_dk_rc" != 0 ]; then
-    echo "✖ door-kit check FAILED (rc=$_dk_rc): a vendored lib/ kit was hand-edited, is stale vs $RTC_ROOT, or the rtc source is unavailable (exit 4) — re-vendor with: $RTC_ROOT/bin/door-kit vendor --kit spawn . && $RTC_ROOT/bin/door-kit vendor --kit tls ." >&2
-    exit "$_dk_rc"
+done
+RTC_ROOT="${RTC_ROOT:-}"
+if [ -z "$RTC_ROOT" ]; then
+  _common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+  if [ -n "$_common" ] && [ "$(basename "$_common")" = ".git" ]; then
+    RTC_ROOT="$(dirname "$(dirname "$_common")")/run-to-completion"
   fi
-  echo "✓ door-kit check: lib/spawn + lib/tls clean and current vs $RTC_ROOT"
 fi
+if [ -z "$RTC_ROOT" ] || [ ! -x "$RTC_ROOT/bin/door-kit" ]; then
+  echo "✖ the run-to-completion source is unavailable (RTC_ROOT=${RTC_ROOT:-<unresolved>}, no bin/door-kit) — FAIL (release gate; set RTC_ROOT to the run-to-completion checkout)" >&2
+  exit 1
+fi
+_dk_rc=0
+for _kit in spawn tls; do
+  "$RTC_ROOT/bin/door-kit" check --kit "$_kit" --against "$RTC_ROOT" . || _dk_rc=$?
+done
+if [ "$_dk_rc" != 0 ]; then
+  echo "✖ door-kit check FAILED (rc=$_dk_rc): a vendored lib/ kit was hand-edited, is stale vs $RTC_ROOT, or the rtc source is unavailable (exit 4) — re-vendor with: $RTC_ROOT/bin/door-kit vendor --kit spawn . && $RTC_ROOT/bin/door-kit vendor --kit tls ." >&2
+  exit "$_dk_rc"
+fi
+echo "✓ door-kit check: lib/spawn + lib/tls clean and current vs $RTC_ROOT"
