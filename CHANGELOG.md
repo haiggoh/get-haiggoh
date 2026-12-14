@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.14.1] — 2026-12-14 — M2 QC fixes: hard-fail kit gate, 11-var identity set
+
+### Fixed — two cross-repo QC findings (M2 dispatch 2026-12-14, verified against the code)
+
+- **The release gate could silently skip when kit manifests were absent.**
+  `.rtc/pre-flight.sh` wrapped the door-kit check in `if [ -f a ] || [ -f b ]` with a
+  per-kit `continue`, so a missing manifest meant the gate checked nothing and exited 0 —
+  a gate that covers nothing looks identical to a clean gate. Each manifest is now a hard
+  precondition (exit 1), matching motion-pipeline's gate. Tests pin both the absent
+  wrapper and rc propagation (fake RTC_ROOT with door-kit exit 3 → gate exit 3).
+- **`SESSION_IDENTITY_VARS` now carries the plan-wide 11-var identity set** —
+  `CLAUDE_ENV_FILE` was missing relative to motion-pipeline's `util.leaked_vars`, so a
+  window opened from a session could share the parent's session env file. A test pins
+  the core set and the test tuple to the same 11 vars.
+
 ## [0.14.0] — 2026-12-14 — native-surface spawning + TLS via the vendored kits (K9)
 
 ### Added — openers and TLS trust go through the vendored kits (plan 2026-12-12-native-surface-spawning, K9)
