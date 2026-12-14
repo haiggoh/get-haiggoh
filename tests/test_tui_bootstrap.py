@@ -14,8 +14,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TUI = ROOT / "bin" / "get-haiggoh-tui"
-OPENWIN = ROOT / "bin" / "get-haiggoh-open-window"
+TUI = ROOT / "bin" / "get-haiggoh-tui.py"
+OPENWIN = ROOT / "bin" / "get-haiggoh-open-window.py"
 
 
 def load_bootstrap():

@@ -21,7 +21,7 @@ def test_bare_run_on_a_terminal_opens_the_menu(world, tmp_path):
     env["GET_HAIGGOH_MENU_SCRIPT"] = str(fake)
     master, slave = pty.openpty()
     try:
-        r = subprocess.run([sys.executable, LAUNCHER], stdin=slave, capture_output=True,
+        r = subprocess.run([LAUNCHER], stdin=slave, capture_output=True,
                            text=True, env=env, timeout=15, check=False)
     finally:
         os.close(master)
@@ -30,7 +30,7 @@ def test_bare_run_on_a_terminal_opens_the_menu(world, tmp_path):
 
 
 def test_bare_run_without_a_terminal_refuses_instead_of_crashing(world):
-    r = subprocess.run([sys.executable, LAUNCHER], stdin=subprocess.DEVNULL, capture_output=True,
+    r = subprocess.run([LAUNCHER], stdin=subprocess.DEVNULL, capture_output=True,
                        text=True, env=world.env(), timeout=15, check=False)
     assert r.returncode == 2
     assert "interactive" in r.stderr and "Traceback" not in r.stderr
@@ -38,13 +38,13 @@ def test_bare_run_without_a_terminal_refuses_instead_of_crashing(world):
 
 def test_arguments_pass_through_to_the_cli(world):
     world.plugin("waypoints", "0.12.0", ["waypoints"])
-    r = subprocess.run([sys.executable, LAUNCHER, "shims", "plan"], stdin=subprocess.DEVNULL,
+    r = subprocess.run([LAUNCHER, "shims", "plan"], stdin=subprocess.DEVNULL,
                        capture_output=True, text=True, env=world.env(), timeout=15, check=False)
     assert r.returncode == 0 and "would create" in r.stdout
 
 
 def test_help_passes_through(world):
-    r = subprocess.run([sys.executable, LAUNCHER, "--help"], stdin=subprocess.DEVNULL,
+    r = subprocess.run([LAUNCHER, "--help"], stdin=subprocess.DEVNULL,
                        capture_output=True, text=True, env=world.env(), timeout=15, check=False)
     assert r.returncode == 0 and "upgrade" in r.stdout
 
@@ -59,7 +59,7 @@ def test_launcher_no_args_tty_runs_tui(world, tmp_path):
     env.pop("GET_HAIGGOH_MENU_SCRIPT", None)
     master, slave = pty.openpty()
     try:
-        r = subprocess.run([sys.executable, LAUNCHER], stdin=slave, capture_output=True,
+        r = subprocess.run([LAUNCHER], stdin=slave, capture_output=True,
                            text=True, env=env, timeout=15, check=False)
     finally:
         os.close(master)

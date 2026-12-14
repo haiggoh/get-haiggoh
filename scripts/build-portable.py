@@ -45,7 +45,7 @@ import tempfile
 import zipfile
 
 SCHEMA = "haiggoh-portable-build/1"
-TRANSFORM_VERSION = "1"
+TRANSFORM_VERSION = "2"
 BUILDER = "scripts/build-portable.py"
 BUILDER_VERSION = "1.0.0"
 FALLBACK_SOURCE_REPO = "haiggoh/get-haiggoh"   # pinned: never derive from the clone's dir name
@@ -64,24 +64,40 @@ COPY_FILES = [
     "get_haiggoh_pathrc.py",
     "get_haiggoh_shims.py",
     "scripts/catalog-parity.py",
+    "scripts/gh-door",
     "scripts/get-haiggoh",
+    "scripts/get-haiggoh-main.py",
     "scripts/get-haiggoh-menu",
+    "scripts/get-haiggoh-menu.py",
     "scripts/get-haiggoh-open-window",
+    "scripts/get-haiggoh-open-window.py",
     "scripts/get-haiggoh-tui",
+    "scripts/get-haiggoh-tui.py",
     "scripts/get-haiggoh.py",
+    "lib/door/door.sh",
+    "lib/door/door-uv.sh",
+    "lib/door/needs",
+    "lib/door/door-kit.json",
     "skills/get-haiggoh/SKILL.md",
 ]
 HOST_TO_PORTABLE = {"scripts/catalog-parity.py": "bin/catalog-parity.py",
+                    "scripts/gh-door": "bin/gh-door",
                     "scripts/get-haiggoh": "bin/get-haiggoh",
+                    "scripts/get-haiggoh-main.py": "bin/get-haiggoh-main.py",
                     "scripts/get-haiggoh-menu": "bin/get-haiggoh-menu",
+                    "scripts/get-haiggoh-menu.py": "bin/get-haiggoh-menu.py",
                     "scripts/get-haiggoh-open-window": "bin/get-haiggoh-open-window",
+                    "scripts/get-haiggoh-open-window.py": "bin/get-haiggoh-open-window.py",
                     "scripts/get-haiggoh-tui": "bin/get-haiggoh-tui",
+                    "scripts/get-haiggoh-tui.py": "bin/get-haiggoh-tui.py",
                     "scripts/get-haiggoh.py": "bin/get-haiggoh.py"}
 TRANSFORMS = {
+    "hooks/hooks.json": [
+        ("bin/gh-door", "scripts/gh-door"),
+    ],
     "skills/get-haiggoh/SKILL.md": [
         ("soft:${CLAUDE_PLUGIN_ROOT}/bin/", "${CLAUDE_PLUGIN_ROOT}/scripts/"),
         ("soft:$CLAUDE_PLUGIN_ROOT/bin/", "$CLAUDE_PLUGIN_ROOT/scripts/"),
-        ("soft:`get-haiggoh.py ", "`python3 \"$CLAUDE_PLUGIN_ROOT/scripts/get-haiggoh.py\" "),
     ],
 }
 
@@ -111,6 +127,16 @@ COMPONENTS = [
      "surfaces": {"chat": False, "cowork": False, "code": True},
      "notes": "the host manager: install/update via claude plugin, TUI on a real terminal, "
               "osascript window — host-only (Code tab); in Chat/Cowork the skill is the guide"},
+    {"path": "scripts/gh-door", "kind": "script",
+     "adaptation_class": "mechanical", "evidence_level": "source-inspected",
+     "surfaces": {"chat": False, "cowork": True, "code": True},
+     "notes": "the floor door every bin/ wrapper and the portable hook route through; POSIX sh, "
+              "finds its root by a symlink chase (readlink, else ls -l), sources the vendored kit"},
+    {"path": "lib/door/", "kind": "library",
+     "adaptation_class": "mechanical", "evidence_level": "source-inspected",
+     "surfaces": {"chat": False, "cowork": True, "code": True},
+     "notes": "vendored door kit (door.sh, door-uv.sh, needs), checksum-pinned by door-kit.json; "
+              "copied byte-identical so the wrappers' `needs door-kit:` guard finds it at the portable root"},
     {"path": "get_haiggoh_core.py", "kind": "library",
      "adaptation_class": "native-unchanged", "evidence_level": "source-inspected",
      "surfaces": {"chat": False, "cowork": False, "code": True},
