@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.14.0] — 2026-12-14 — native-surface spawning + TLS via the vendored kits (K9)
+
+### Added — openers and TLS trust go through the vendored kits (plan 2026-12-12-native-surface-spawning, K9)
+
+- `get_haiggoh_core._inject_truststore()` routes TLS trust through the vendored tls kit
+  (`lib/tls/tls_trust.py`, vendored from run-to-completion 1.17.4 via door-kit, never
+  hand-edited): `inject()` exactly once per process, fail-open when truststore is absent.
+- `bin/get-haiggoh-open-window` and the TUI's `new_terminal_argv()` open through the
+  vendored spawn kit (`lib/spawn/spawn.sh open --surface auto`) instead of hand-written
+  osascript: a Herdr tab when the parent is a Herdr tab, Terminal otherwise. The
+  session-identity env scrub (`SESSION_IDENTITY_VARS`, moved into the core and shared by
+  both openers) still reaches the spawned child; the cwd is real-pathed.
+- The release gate (`.rtc/pre-flight.sh`) re-checks both kits' checksums AND staleness
+  against the rtc source (`door-kit check --kit spawn|tls --against "$RTC_ROOT" .`):
+  exit 1 hand-edited/missing, 3 stale, 4 rtc source unavailable all FAIL the release.
+  `scripts/build-portable.py` ships both kits in the portable package (`--check` gated).
+
+### Fixed — two hook-path crashes found by the independent review (2026-12-14)
+
+- A present-but-corrupt `lib/tls/tls_trust.py` raised out of `exec_module` at IMPORT time,
+  crashing every SessionStart hook that imports core — the module's own contract (line 6)
+  already promised corrupt/missing never crashes a hook. `_load_vendored_tls()` now returns
+  None on any load error (red-first test `test_corrupt_vendored_kit_file_returns_none_not_a_crash`).
+- A raising vendored `inject()` propagated into the fetch/hook path; the base code's
+  try/except around `inject_into_ssl()` was lost in the rewire. `_inject_truststore()`
+  fails open again (red-first test `test_raising_kit_inject_still_fails_open`).
+
+### Verification
+
+- Full suite: 380 passed / 8 skipped / 1 failed — the single failure
+  (`test_menuspec … test_real_producer_spec_validates`) fails identically on the base
+  commit (environmental). TUI stage 251 passed. `.rtc/pre-flight.sh` exits 0 with the rtc
+  source present. Mutation proofs (realpath, env scrub, sink wiring) RED then restored
+  cmp-identical. Independent validator dispatch (out-of-family) reviewed the diff.
+
 ## [0.13.6] — 2026-12-01 — Guard: the TUI must start from the committed tree; CI runs the gate on PRs
 
 ### Added
