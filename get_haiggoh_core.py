@@ -411,10 +411,15 @@ def _load_vendored_tls():
     path = Path(__file__).resolve().parent / "lib" / "tls" / "tls_trust.py"
     if not path.is_file():
         return None
-    spec = importlib.util.spec_from_file_location("get_haiggoh_vendored_tls", path)
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    try:
+        spec = importlib.util.spec_from_file_location("get_haiggoh_vendored_tls", path)
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    except Exception:
+        # review 2026-12-14: a corrupt kit file must never crash a SessionStart
+        # hook — the module contract (line 6) covers corrupt as well as missing.
+        return None
     return mod
 
 
@@ -429,7 +434,12 @@ def _inject_truststore():
         return
     _truststore_tried = True
     if _tls_trust is not None:
-        _tls_trust.inject()
+        try:
+            _tls_trust.inject()
+        except Exception:
+            # review 2026-12-14: fail-open as the base code's try/except around
+            # inject_into_ssl — the curl fallback covers the same networks.
+            pass
 
 
 def _curl_path():

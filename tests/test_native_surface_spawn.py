@@ -133,6 +133,45 @@ def test_core_no_truststore_env_skips_injection(monkeypatch):
     assert calls == []
 
 
+def test_corrupt_vendored_kit_file_returns_none_not_a_crash(monkeypatch, tmp_path):
+    """Review 2026-12-14 (driver): the module contract (line 6) says a corrupt/missing
+    kit file must never crash a SessionStart hook. Missing -> None already; a present
+    but corrupt lib/tls/tls_trust.py raised out of exec_module at import time."""
+    import get_haiggoh_core as c
+    bad = tmp_path / "lib" / "tls" / "tls_trust.py"
+    bad.parent.mkdir(parents=True)
+    bad.write_text("def broken(:\n")
+
+    class FakePath:
+        def __init__(self, p):
+            pass
+
+        def resolve(self):
+            return self
+
+        @property
+        def parent(self):
+            return tmp_path
+
+    monkeypatch.setattr(c, "Path", lambda p: FakePath(p))
+    assert c._load_vendored_tls() is None, "a corrupt vendored kit must load as None, not raise"
+
+
+def test_raising_kit_inject_still_fails_open(monkeypatch):
+    """Review 2026-12-14 (driver): the base code swallowed inject_into_ssl()
+    unconditionally; a raising vendored inject() must not propagate into the
+    fetch/hook path either."""
+    import get_haiggoh_core as c
+
+    class Boom:
+        def inject(self):
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(c, "_tls_trust", Boom())
+    monkeypatch.setattr(c, "_truststore_tried", False)
+    c._inject_truststore()  # must not raise
+
+
 # ---- 2b: bin/get-haiggoh-open-window opens through the vendored spawn kit --------------
 
 def test_open_window_from_plain_env_spawns_terminal(tmp_path):
