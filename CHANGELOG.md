@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.14.2] — 2026-12-14 — final-review fixes in get-haiggoh-open-window
+
+### Fixed — two defects in the spawn-kit opener (final cross-repo review, 2026-12-14)
+
+- `bin/get-haiggoh-open-window.py` judged success on the kit's FIRST stdout line, but the
+  kit prints `FELL_BACK` announcement lines before the verdict — a window that opened after
+  a fallback was reported as failed (and a retrying caller would open a second window).
+  The final non-empty line now decides, the same rule as `parse_spawn` (fake-kit tests:
+  FELL_BACK+SPAWNED → exit 0, FELL_BACK+FAILED → exit 1).
+- A `spawn.sh` that lost its +x (bad archive extraction) now prints the named one-reason
+  line and exits 1 instead of a `PermissionError` traceback — the repo's door rule, same
+  guard as claude-code-desktop-sync.
+
 ## [0.14.1] — 2026-12-14 — M2 QC fixes: hard-fail kit gate, 11-var identity set
 
 ### Fixed — two cross-repo QC findings (M2 dispatch 2026-12-14, verified against the code)

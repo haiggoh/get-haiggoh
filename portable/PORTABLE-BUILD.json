@@ -180,7 +180,7 @@
     "skills/get-haiggoh/SKILL.md": "6261c313ec5e97e7010b5f14c2750bba143f0bb15186ae0fe346b6c1b0cd1a74"
   },
   "schema": "haiggoh-portable-build/1",
-  "source_commit": "b753b5c11a6438ac7e047c15a6114e56b7d5c1b2",
+  "source_commit": "c5b9d40cce33fbfe09e757a12d16f1ab4284aaf3",
   "source_repo": "haiggoh/get-haiggoh",
   "transform_version": "2"
 }
