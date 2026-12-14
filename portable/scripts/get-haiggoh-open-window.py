@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""get-haiggoh-open-window — open the get-haiggoh TUI in its own Terminal.app window.
+"""get-haiggoh-open-window — open the get-haiggoh TUI in its own native-surface window.
 
-A TUI cannot run inside the chat, so from inside Claude Code a bare /get-haiggoh runs
-this: it asks Terminal.app (via osascript) to `do script` the absolute bin/get-haiggoh.
+The open itself is the vendored spawn kit (lib/spawn/spawn.sh open --surface auto: Terminal
+window, Herdr tab or Desktop draft per the parent surface, cwd realpath'd, pre-trust first);
+this script resolves the kit, targets it at bin/get-haiggoh and keeps the session-identity
+env scrub a cold-started Terminal.app requires.
 
 Usage: get-haiggoh-open-window [--help]
-Exit 0 = window opened · 1 = osascript failed · 2 = bad args
+Exit 0 = opened · 1 = the kit reported FAILED · 2 = bad args
 """
 import os
 import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-# Another Claude session's identity — never handed to osascript (see main()).
-SESSION_IDENTITY_VARS = (
-    "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID", "CLAUDECODE",
-    "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN",
-    "CLAUDE_CODE_SESSION_ATTENDED", "CLAUDE_CODE_CHILD_NOTES_DIR", "CLAUDE_PROJECT_DIR")
+sys.path.insert(0, os.path.dirname(HERE))          # get_haiggoh_core (repo root / portable root)
+from get_haiggoh_core import scrubbed_env  # noqa: E402
+
+KIT = os.path.join(HERE, "..", "lib", "spawn", "spawn.sh")
 
 
 def main(argv):
@@ -31,12 +32,13 @@ def main(argv):
     # 0.13.4: a Terminal.app cold-started by this call keeps the caller's env and gives it to
     # EVERY later window; a Claude session's identity must never be that env (2026-12-01:
     # windows ran with transcript saving off — "inherited CLAUDE_CODE_CHILD_SESSION marker").
-    clean = {k: v for k, v in os.environ.items() if k not in SESSION_IDENTITY_VARS}
     r = subprocess.run(
-        ["osascript", "-e", f'tell application "Terminal" to do script "{target}"'],
-        capture_output=True, text=True, env=clean)
-    if r.returncode != 0:
-        sys.stderr.write(f"get-haiggoh-open-window: osascript failed: {r.stderr.strip()}\n")
+        [KIT, "open", "--surface", "auto", "--cwd", os.getcwd(),
+         "--title", "get-haiggoh", "--", target],
+        capture_output=True, text=True, env=scrubbed_env())
+    if r.returncode != 0 or not r.stdout.startswith("SPAWNED"):
+        sys.stderr.write(f"get-haiggoh-open-window: spawn kit failed: "
+                         f"{(r.stderr.strip() or r.stdout.strip())}\n")
         return 1
     return 0
 
