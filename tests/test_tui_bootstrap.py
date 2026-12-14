@@ -100,10 +100,15 @@ class HelpTests(unittest.TestCase):
             stubs.mkdir()
             log = Path(d) / "osascript-env-names.txt"
             fake = stubs / "osascript"
-            fake.write_text(f'#!/bin/sh\nenv | cut -d= -f1 | sort > "{log}"\nexit 0\n')
+            # spawn.sh (K9) reads the window id from osascript's stdout, so the stub prints
+            # one; env names are logged to assert the identity scrub still reaches osascript
+            fake.write_text(f'#!/bin/sh\nenv | cut -d= -f1 | sort > "{log}"\necho "win-42"\nexit 0\n')
             fake.chmod(0o755)
             env = {**base_env(d), **{k: "planted" for k in identity}}
             env["PATH"] = f"{stubs}:{env.get('PATH', os.environ['PATH'])}"
+            # the kit's pretrust step must never write the real ~/.claude.json (Do-not 6)
+            env["CLAUDE_CONFIG_DIR"] = str(Path(d) / "cfg")
+            (Path(d) / "cfg").mkdir()
             r = run_script(OPENWIN, [], env)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertTrue(log.exists(), "the stub osascript never ran: the test exercised nothing")

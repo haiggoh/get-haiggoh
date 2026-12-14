@@ -7,6 +7,8 @@ Usage: python3 -m pytest tests/tui/test_app_pilot.py -q
 """
 import asyncio
 import json
+import os
+import shutil
 import sys
 import tempfile
 import time
@@ -564,13 +566,78 @@ class PilotTests(unittest.TestCase):
             self.assertEqual(opened[0][1:], ["hi there"])
             self.assertEqual(screen_name, "MainScreen", "stays in the TUI after launching")
 
-    def test_new_terminal_argv_escapes(self):
-        # the shell command stays one AppleScript string literal even with quotes/spaces
+    def test_new_terminal_argv_goes_through_spawn_kit(self):
+        # K9: the new-terminal opener runs the vendored kit — surface auto, cwd realpath'd by it
         from get_haiggoh_tui.app import new_terminal_argv
         argv = new_terminal_argv(["echo", "a b'c"])
-        self.assertEqual(argv[0], "osascript")
-        self.assertEqual(argv[-1],
-                         'tell application "Terminal" to do script "echo \'a b\'\\\"\'\\\"\'c\'"')
+        self.assertTrue(argv[0].endswith(os.path.join("lib", "spawn", "spawn.sh")), argv)
+        self.assertEqual(argv[1:4], ["open", "--surface", "auto"])
+        self.assertIn("--cwd", argv)
+        self.assertIn("--title", argv)
+        self.assertEqual(argv[argv.index("--") + 1:], ["echo", "a b'c"])
+
+    def test_new_terminal_seam_runs_the_real_kit_into_the_sink(self):
+        # the spawn seam (rule test-the-spawn-seam): run the kit with the argv this module
+        # builds — never a retyped copy; all drivers stubbed so a real open fails the test
+        import subprocess
+        from get_haiggoh_tui.app import new_terminal_argv
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        sink, drivers, dlog = tmp / "sink.jsonl", tmp / "drivers", tmp / "driver-calls.log"
+        drivers.mkdir()
+        for name in ("osascript", "open", "hc"):
+            p = drivers / name
+            p.write_text(f'#!/bin/sh\necho "{name} $*" >> "{dlog}"\nexit 0\n')
+            p.chmod(0o755)
+        (drivers / "launchctl").write_text("#!/bin/sh\necho Aqua\n")
+        (drivers / "launchctl").chmod(0o755)
+        env = {"PATH": f"{drivers}:/usr/bin:/bin", "HOME": str(tmp),
+               "CLAUDE_CONFIG_DIR": str(tmp), "SPAWN_SINK": str(sink), "SPAWN_NOTIFY": "0"}
+        argv = new_terminal_argv(["echo", "hi there"])
+        r = subprocess.run(argv, capture_output=True, text=True, env=env,
+                           stdin=subprocess.DEVNULL, timeout=90)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("SPAWNED terminal sink", r.stdout)
+        recs = [json.loads(line) for line in sink.read_text().splitlines()]
+        self.assertEqual(len(recs), 1)
+        self.assertEqual(recs[0]["surface"], "terminal")
+        self.assertEqual(recs[0]["argv"][-2:], ["echo", "hi there"])
+        self.assertEqual(recs[0]["cwd"], str(Path.cwd().resolve()))
+        self.assertFalse(dlog.exists(), "a real driver was called: " +
+                         (dlog.read_text() if dlog.exists() else ""))
+
+    def test_default_term_opener_scrubs_session_identity(self):
+        # the kit child must not inherit a Claude session's identity (cold-start env leak)
+        from get_haiggoh_core import SESSION_IDENTITY_VARS
+        from get_haiggoh_tui import app as app_mod
+        seen = {}
+
+        class R:
+            returncode = 0
+
+        def fake_run(argv, **kw):
+            seen["argv"], seen["env"] = list(argv), kw.get("env")
+            return R()
+
+        real_run = app_mod.subprocess.run
+        planted = {k: "planted" for k in SESSION_IDENTITY_VARS}
+        old = {k: os.environ.get(k) for k in planted}
+        os.environ.update(planted)
+        app_mod.subprocess.run = fake_run
+        try:
+            app_mod.run_in_new_terminal(["echo", "hi"])
+        finally:
+            app_mod.subprocess.run = real_run
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+        self.assertEqual(seen["argv"][1:4], ["open", "--surface", "auto"])
+        self.assertIsNotNone(seen["env"], "the opener must pass a scrubbed env explicitly")
+        leaked = set(SESSION_IDENTITY_VARS) & set(seen["env"])
+        self.assertEqual(leaked, set(), f"session identity leaked to the spawn kit: {leaked}")
+        self.assertIn("HOME", seen["env"])
 
     def test_no_sub_options_during_run(self):
         # expand first, then start the run FROM the accordion's update option: while the
@@ -650,7 +717,7 @@ class PilotTests(unittest.TestCase):
                     await pilot.pause()
                     return type(app.screen).__name__
             self.assertEqual(run(go()), "MainScreen")
-            self.assertTrue(any("osascript exited 1" in n for n in notes), notes)
+            self.assertTrue(any("spawn kit exited 1" in n for n in notes), notes)
 
     def test_space_ticks_a_row_in_uninstall_mode(self):
         with tempfile.TemporaryDirectory() as d:

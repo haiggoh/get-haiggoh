@@ -563,7 +563,7 @@ class MainScreen(Screen):
                 app.notify(f"Couldn't open a new terminal for {row.name}: {exc.strerror or exc}",
                            severity="error")
             except subprocess.CalledProcessError as exc:
-                app.notify(f"Couldn't open a new terminal for {row.name}: osascript exited {exc.returncode}",
+                app.notify(f"Couldn't open a new terminal for {row.name}: spawn kit exited {exc.returncode}",
                            severity="error")
 
     def _launch(self, row, kind, payload):

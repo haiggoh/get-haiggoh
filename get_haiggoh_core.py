@@ -6,6 +6,7 @@ mockable in tests. Every loader is fail-safe (returns an empty structure on erro
 a corrupt/missing file must never crash a SessionStart hook.
 """
 import contextlib
+import importlib.util
 import itertools
 import json
 import os
@@ -16,6 +17,21 @@ import subprocess
 import tempfile
 import urllib.request
 from datetime import date
+from pathlib import Path
+
+
+# A Claude session's identity: a cold-started Terminal.app keeps its parent's env and gives
+# it to EVERY later window, so it must never reach a spawn kit child (2026-12-01: windows
+# silently ran with transcripts off). Used by bin/get-haiggoh-open-window and the TUI.
+SESSION_IDENTITY_VARS = (
+    "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID", "CLAUDECODE",
+    "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_SESSION_ATTENDED", "CLAUDE_CODE_CHILD_NOTES_DIR", "CLAUDE_PROJECT_DIR")
+
+
+def scrubbed_env():
+    """os.environ without SESSION_IDENTITY_VARS — the env an opener may hand to a child."""
+    return {k: v for k, v in os.environ.items() if k not in SESSION_IDENTITY_VARS}
 
 
 def known_marketplaces_path():
@@ -388,18 +404,32 @@ class FetchError(Exception):
 _truststore_tried = False
 
 
+def _load_vendored_tls():
+    """The vendored lib/tls/tls_trust.py, loaded by path under its own module name (kit
+    contract §4). None when the kit is absent (a portable build without lib/): the curl
+    fallback below covers the same networks without it."""
+    path = Path(__file__).resolve().parent / "lib" / "tls" / "tls_trust.py"
+    if not path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("get_haiggoh_vendored_tls", path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_tls_trust = _load_vendored_tls()
+
+
 def _inject_truststore():
-    """Use the OS trust store when the optional `truststore` package is importable. Not a
-    dependency: the curl fallback below covers the same networks without it."""
+    """Route TLS trust through the vendored tls kit (fail-open when truststore is absent:
+    inject() never raises and the curl fallback covers the same networks)."""
     global _truststore_tried
     if _truststore_tried or os.environ.get("GET_HAIGGOH_NO_TRUSTSTORE"):
         return
     _truststore_tried = True
-    try:
-        import truststore
-        truststore.inject_into_ssl()
-    except Exception:
-        pass
+    if _tls_trust is not None:
+        _tls_trust.inject()
 
 
 def _curl_path():

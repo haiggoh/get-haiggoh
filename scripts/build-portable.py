@@ -70,6 +70,16 @@ COPY_FILES = [
     "scripts/get-haiggoh-tui",
     "scripts/get-haiggoh.py",
     "skills/get-haiggoh/SKILL.md",
+    # the vendored door kits (K9): scripts/get-haiggoh-open-window resolves lib/spawn/spawn.sh
+    # as dirname(dirname(__file__))/.. — the same relative position in this layout — and
+    # get_haiggoh_core.py loads lib/tls/tls_trust.py from the portable root
+    "lib/spawn/CONTRACT.md",
+    "lib/spawn/door-kit.json",
+    "lib/spawn/labels.json",
+    "lib/spawn/pretrust.py",
+    "lib/spawn/spawn.sh",
+    "lib/tls/door-kit.json",
+    "lib/tls/tls_trust.py",
 ]
 HOST_TO_PORTABLE = {"scripts/catalog-parity.py": "bin/catalog-parity.py",
                     "scripts/get-haiggoh": "bin/get-haiggoh",
@@ -120,6 +130,16 @@ COMPONENTS = [
      "surfaces": {"chat": False, "cowork": False, "code": True},
      "notes": "login-shell PATH block (shims path); imported by scripts/get-haiggoh.py and "
               "hooks/check-installed.py — must ship or those imports crash (2026-11-25 miss)"},
+    {"path": "lib/spawn/", "kind": "library",
+     "adaptation_class": "mechanical", "evidence_level": "source-inspected",
+     "surfaces": {"chat": False, "cowork": False, "code": True},
+     "notes": "vendored spawn kit (door-kit vendor --kit spawn, NEVER hand-edited); open-window "
+              "resolves it as dirname(dirname(__file__))/lib/spawn/spawn.sh in this layout too"},
+    {"path": "lib/tls/", "kind": "library",
+     "adaptation_class": "mechanical", "evidence_level": "source-inspected",
+     "surfaces": {"chat": False, "cowork": False, "code": True},
+     "notes": "vendored tls kit; get_haiggoh_core._inject_truststore loads tls_trust.inject() "
+              "by path from the package root"},
     {"path": "get_haiggoh_shims.py", "kind": "library",
      "adaptation_class": "native-unchanged", "evidence_level": "source-inspected",
      "surfaces": {"chat": False, "cowork": False, "code": True},

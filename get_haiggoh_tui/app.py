@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import os
-import shlex
+import subprocess
 import time
 from pathlib import Path
 from typing import cast
@@ -96,11 +96,21 @@ def strip_leading_emoji(text: str) -> str:
 
 
 def new_terminal_argv(argv: list[str]) -> list[str]:
-    """osascript argv that runs `argv` in a NEW Terminal.app window. shlex.join keeps it
-    one shell command; backslash and double-quote are escaped for the AppleScript literal."""
-    shell = shlex.join(argv).replace("\\", "\\\\").replace('"', '\\"')
-    return ["osascript", "-e", 'tell application "Terminal" to activate',
-            "-e", f'tell application "Terminal" to do script "{shell}"']
+    """argv for the vendored spawn kit (lib/spawn/spawn.sh open --surface auto: Terminal
+    window, Herdr tab or Desktop draft per the parent surface; cwd is realpath'd and
+    pre-trusted by the kit itself). Use run_in_new_terminal to launch it with the
+    session-identity env scrub, never subprocess.run on this argv directly."""
+    kit = str(Path(__file__).resolve().parents[1] / "lib" / "spawn" / "spawn.sh")
+    return [kit, "open", "--surface", "auto", "--cwd", os.getcwd(),
+            "--title", "get-haiggoh", "--", *argv]
+
+
+def run_in_new_terminal(argv: list[str]) -> None:
+    """Open `argv` on the native surface through the vendored spawn kit, scrubbing the
+    session-identity env (a cold-started Terminal.app keeps its parent's env). Raises
+    CalledProcessError on a failed spawn so the caller can show a notice."""
+    import get_haiggoh_core as c
+    subprocess.run(new_terminal_argv(argv), check=True, env=c.scrubbed_env())
 
 
 class GetHaiggohApp(scr.PointerShapeMixin, App):
@@ -160,10 +170,9 @@ class GetHaiggohApp(scr.PointerShapeMixin, App):
         # app rows launch through `open` (own window); tests replace this
         self.app_opener = lambda argv: __import__("subprocess").run(argv, check=False)
         # "start in a new terminal" accordion option; tests replace this. check=True so a
-        # failed osascript raises instead of failing silently (a broken AppleScript literal
-        # must surface as a notice, not a missing Terminal window)
-        self.term_opener = term_opener or (
-            lambda argv: __import__("subprocess").run(new_terminal_argv(argv), check=True))
+        # failed spawn raises instead of failing silently (it must surface as a notice,
+        # not a missing window)
+        self.term_opener = term_opener or run_in_new_terminal
 
     # --- lifecycle ---------------------------------------------------------
     def on_mount(self):
