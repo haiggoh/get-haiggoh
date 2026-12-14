@@ -171,6 +171,12 @@ class DesktopSyncCatalogEntry(unittest.TestCase):
         exe = CDS_SRC / "bin" / "desktop-sync"
         if not exe.is_file():
             self.skipTest("no claude-code-desktop-sync checkout at %s (set CDS_SRC)" % CDS_SRC)
+        # since cds 2.1.1 bin/desktop-sync is the sh door wrapper, not Python; the Python
+        # entry sits beside it — probing the wrapper with sys.executable was a SyntaxError
+        # (pre-existing environmental failure, 2026-12-14)
+        py_entry = CDS_SRC / "bin" / "desktop-sync.py"
+        if py_entry.is_file():
+            exe = py_entry
         import subprocess
         r = subprocess.run([sys.executable, str(exe), "--menu-spec"], capture_output=True,
                            text=True, timeout=30)
