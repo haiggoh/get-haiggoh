@@ -172,7 +172,7 @@
     "scripts/get-haiggoh-menu": "bb70db86ed62a08de42d9530f5d443b176b780becc989fbd5354da1d43133e8b",
     "scripts/get-haiggoh-menu.py": "133a44e7add6944981ba7c4ee02437c4936f3705a9826d926a035a66d6984edb",
     "scripts/get-haiggoh-open-window": "0be04cd45b22376d0640f1a58bf0538f9bb75567515bba84b34e3795c874c04b",
-    "scripts/get-haiggoh-open-window.py": "4c3145ff4ac26e9ae62e750d696a9bdd42f6339370aade9cdad166edeb7bedba",
+    "scripts/get-haiggoh-open-window.py": "b0064c2f0af6cf45d78faeee262ead1ab6c216c291c682a7b5f139c5a103ed32",
     "scripts/get-haiggoh-tui": "29b83016b88e3ede80688acb15bf8639676375ed0c7d94cf53a2c8fc889c768f",
     "scripts/get-haiggoh-tui.py": "a0d96b2f0130d2b7ab817887cd9138ab26b427ee4406d24bbe36c8c6314ce536",
     "scripts/get-haiggoh.py": "84d5fe80087a0a3b8443352eff7681d3145e619b2ca7474920661a8581d42fae",
@@ -180,7 +180,7 @@
     "skills/get-haiggoh/SKILL.md": "6261c313ec5e97e7010b5f14c2750bba143f0bb15186ae0fe346b6c1b0cd1a74"
   },
   "schema": "haiggoh-portable-build/1",
-  "source_commit": "8405be57fe74bf237aee48913d12049e8c5c3393",
+  "source_commit": "20319900628109f9f206f1de44aa3524c2bb4db8",
   "source_repo": "haiggoh/get-haiggoh",
   "transform_version": "2"
 }

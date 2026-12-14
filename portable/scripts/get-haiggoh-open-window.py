@@ -29,6 +29,12 @@ def main(argv):
                          f"(try --help)\n")
         return 2
     target = os.path.join(HERE, "get-haiggoh")
+    if not (os.path.isfile(KIT) and os.access(KIT, os.X_OK)):
+        # final review 2026-12-14: a kit that lost +x (bad archive extraction) must give the
+        # one honest reason, not a traceback — same guard as the other consumers
+        sys.stderr.write("get-haiggoh-open-window: the vendored spawn kit is missing or not "
+                         f"executable at {KIT}\n")
+        return 1
     # 0.13.4: a Terminal.app cold-started by this call keeps the caller's env and gives it to
     # EVERY later window; a Claude session's identity must never be that env (2026-12-01:
     # windows ran with transcript saving off — "inherited CLAUDE_CODE_CHILD_SESSION marker").
@@ -36,7 +42,10 @@ def main(argv):
         [KIT, "open", "--surface", "auto", "--cwd", os.getcwd(),
          "--title", "get-haiggoh", "--", target],
         capture_output=True, text=True, env=scrubbed_env())
-    if r.returncode != 0 or not r.stdout.startswith("SPAWNED"):
+    # final review 2026-12-14: FELL_BACK announcement lines precede the verdict — only the
+    # FINAL non-empty stdout line decides (same rule as parse_spawn)
+    lines = [ln for ln in r.stdout.splitlines() if ln.strip()]
+    if r.returncode != 0 or not (lines and lines[-1].startswith("SPAWNED")):
         sys.stderr.write(f"get-haiggoh-open-window: spawn kit failed: "
                          f"{(r.stderr.strip() or r.stdout.strip())}\n")
         return 1

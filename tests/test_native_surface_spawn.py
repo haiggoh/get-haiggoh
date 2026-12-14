@@ -175,6 +175,44 @@ def test_raising_kit_inject_still_fails_open(monkeypatch):
 
 # ---- 2b: bin/get-haiggoh-open-window opens through the vendored spawn kit --------------
 
+def _openwin_with_fake_kit(root, kit_text, kit_mode=0o755):
+    """Run the open-window script from a copied tree so its KIT resolves to a fake kit."""
+    import subprocess as sp
+    root = Path(root)
+    bindir = root / "bin"
+    bindir.mkdir(parents=True)
+    script = bindir / "get-haiggoh-open-window.py"
+    script.write_text((REPO / "bin" / "get-haiggoh-open-window.py").read_text(encoding="utf-8"))
+    kitdir = root / "lib" / "spawn"
+    kitdir.mkdir(parents=True)
+    kit = kitdir / "spawn.sh"
+    kit.write_text(kit_text)
+    kit.chmod(kit_mode)
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(REPO) + os.pathsep + env.get("PYTHONPATH", "")
+    return sp.run([sys.executable, str(script)], capture_output=True, text=True, env=env, timeout=30)
+
+
+def test_open_window_decides_on_the_final_kit_line_not_the_first(tmp_path):
+    """Final review 2026-12-14: the kit prints FELL_BACK announcement lines BEFORE the
+    verdict — a window that opened after a fallback must not be reported as failed."""
+    fell_back_ok = '#!/bin/sh\nprintf "FELL_BACK herdr terminal stale-terminal-id\\nSPAWNED terminal sink\\n"\n'
+    r = _openwin_with_fake_kit(tmp_path / "ok", fell_back_ok)
+    assert r.returncode == 0, r.stderr + r.stdout
+    fell_back_fail = '#!/bin/sh\nprintf "FELL_BACK herdr terminal stale-terminal-id\\nFAILED no GUI session\\n"\nexit 1\n'
+    r = _openwin_with_fake_kit(tmp_path / "fail", fell_back_fail)
+    assert r.returncode == 1 and "spawn kit failed" in r.stderr, r.stderr + r.stdout
+
+
+def test_open_window_non_executable_kit_is_one_reason_not_a_traceback(tmp_path):
+    """Final review 2026-12-14: a kit that lost +x must print the one honest reason and exit 1,
+    not dump a PermissionError traceback (the repo's door rule)."""
+    r = _openwin_with_fake_kit(tmp_path / "noexec", "#!/bin/sh\nexit 0\n", kit_mode=0o644)
+    assert r.returncode == 1
+    assert "missing or not executable" in r.stderr, r.stderr
+    assert "Traceback" not in r.stderr, r.stderr
+
+
 def test_open_window_from_plain_env_spawns_terminal(tmp_path):
     sink = tmp_path / "sink.jsonl"
     env = opener_env(tmp_path, sink)
