@@ -63,6 +63,30 @@
       }
     },
     {
+      "adaptation_class": "mechanical",
+      "evidence_level": "source-inspected",
+      "kind": "script",
+      "notes": "the floor door every bin/ wrapper and the portable hook route through; POSIX sh, finds its root by a symlink chase (readlink, else ls -l), sources the vendored kit",
+      "path": "scripts/gh-door",
+      "surfaces": {
+        "chat": false,
+        "code": true,
+        "cowork": true
+      }
+    },
+    {
+      "adaptation_class": "mechanical",
+      "evidence_level": "source-inspected",
+      "kind": "library",
+      "notes": "vendored door kit (door.sh, door-uv.sh, needs), checksum-pinned by door-kit.json; copied byte-identical so the wrappers' `needs door-kit:` guard finds it at the portable root",
+      "path": "lib/door/",
+      "surfaces": {
+        "chat": false,
+        "code": true,
+        "cowork": true
+      }
+    },
+    {
       "adaptation_class": "native-unchanged",
       "evidence_level": "source-inspected",
       "kind": "library",
@@ -100,23 +124,32 @@
     }
   ],
   "files": {
-    ".claude-plugin/plugin.json": "87251c4a72e848c4e2ed7f29d5f37488bc2f3091b23109fb66a0047375b53033",
+    ".claude-plugin/plugin.json": "4be37f1c2bf3846758b286ac02f7efc23fc3a0f9c247b0522058e323da67dccf",
     "get_haiggoh_core.py": "909cc393ade35008e2d943f25530c36ea41e70004cca2d097d3319facca5c2c5",
     "get_haiggoh_hook_health.py": "5df284d97e262dc38fcd555f448f2ca49ee4abb44b3d13677c6f51e21d13d3bb",
     "get_haiggoh_pathrc.py": "a61eb48347dfa1f5bf5d906dcc84e8e534ad461a32fab941a5f839e0b9c8bff5",
-    "get_haiggoh_shims.py": "d31b46b669b2fee60a0e234d868b6208aff142e963dde50c13d5d97e6adfd34d",
+    "get_haiggoh_shims.py": "cbe003c945c38f7bfb06ca729a914d68314157916a17622217a2ee1c27258b50",
     "hooks/check-installed.py": "3d6b61955ab4fb25fccca477d2a3b117a90f6c73c95ca2500673285cb5e82d00",
-    "hooks/hooks.json": "d045bbf19f6bc345c156d373c9e182ac80228017d84eaf1ec8991000044039c0",
+    "hooks/hooks.json": "0edfb95fca8405857972c42acd10a4eca43cc103546bc188f2efa1d48d484925",
+    "lib/door/door-kit.json": "266f898ac5ab17f18fe0bda91b6043ca1dcbebc2c47694b3defb27432b0b022f",
+    "lib/door/door-uv.sh": "39f650fd9615b1312ce767b657d6d80596d89dca4919b109967918e47551eeb9",
+    "lib/door/door.sh": "201756023b6f6f489c66aada975f29ab7f9c244fd1d2e8fdaee66285ad076aaf",
+    "lib/door/needs": "474ff562ee1a34a3563f1cc8020903cf79dce4ee19dfd9d6974de531b4cbfafa",
     "scripts/catalog-parity.py": "d7a4cbd43b62141ced1fea349cddb5ea26d8fd26931368db8476c102659eaacd",
-    "scripts/get-haiggoh": "bf3b4bab01c0fc83c3e5d54f0947d1dc42847d5d3812eecf24d74b0dd1ad50d5",
-    "scripts/get-haiggoh-menu": "133a44e7add6944981ba7c4ee02437c4936f3705a9826d926a035a66d6984edb",
-    "scripts/get-haiggoh-open-window": "335a80748bef186382365c59b84c19916f4483bb232a97fe43f7ea4136c1295a",
-    "scripts/get-haiggoh-tui": "f4efa68efe550ca1b9f5d8b92f71b2686ba417f715237b85cfdd1a15842a01d3",
+    "scripts/get-haiggoh": "f4efd8f4ea9a9a2b28d66ffb79c190f9946ec80c9c6e1aa5dd0716d65b18e35e",
+    "scripts/get-haiggoh-main.py": "4df2dad4d087de289195c814e5519c70f7499bf221013325c61d20e85806e561",
+    "scripts/get-haiggoh-menu": "bb70db86ed62a08de42d9530f5d443b176b780becc989fbd5354da1d43133e8b",
+    "scripts/get-haiggoh-menu.py": "133a44e7add6944981ba7c4ee02437c4936f3705a9826d926a035a66d6984edb",
+    "scripts/get-haiggoh-open-window": "0be04cd45b22376d0640f1a58bf0538f9bb75567515bba84b34e3795c874c04b",
+    "scripts/get-haiggoh-open-window.py": "335a80748bef186382365c59b84c19916f4483bb232a97fe43f7ea4136c1295a",
+    "scripts/get-haiggoh-tui": "29b83016b88e3ede80688acb15bf8639676375ed0c7d94cf53a2c8fc889c768f",
+    "scripts/get-haiggoh-tui.py": "a0d96b2f0130d2b7ab817887cd9138ab26b427ee4406d24bbe36c8c6314ce536",
     "scripts/get-haiggoh.py": "84d5fe80087a0a3b8443352eff7681d3145e619b2ca7474920661a8581d42fae",
-    "skills/get-haiggoh/SKILL.md": "0216b21aa93632f3b6d718f4a7a37b16ec2a362d4172efd2f86d97cbf1abcc51"
+    "scripts/gh-door": "d073ed1efedf2d0571241c73a0b521580f375af4229c83f4510e95eb5f1aabb4",
+    "skills/get-haiggoh/SKILL.md": "6261c313ec5e97e7010b5f14c2750bba143f0bb15186ae0fe346b6c1b0cd1a74"
   },
   "schema": "haiggoh-portable-build/1",
-  "source_commit": "a126435992b8fcadaa7439c4916f76f440cd0648",
+  "source_commit": "8c517cf35f4ef6e1f302af512e0bfd0393c17f83",
   "source_repo": "haiggoh/get-haiggoh",
-  "transform_version": "1"
+  "transform_version": "2"
 }
