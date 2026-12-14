@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.14.3] — 2026-12-14 — marketplace catalog: sync 5 descriptions to their repos (catalog parity)
+
+### Fixed
+- **`catalog-parity.py` is green again.** The marketplace catalog's descriptions for claude-code-desktop-sync, check-code, run-to-completion, lasting-plans and watch-your-step had drifted from their repos' `plugin.json` (the repos evolved intentionally: 3P/`x-cds-profile` docs, linter count, reworded lasting-plans, extended rtc/wys). The 2026-10-31 approved set was re-approved to the current texts (user decision 2026-12-14) and the marketplace entries are synced to them — in-place value splices only, JSON validated. Checker now prints "all 17 catalog entries match their plugin.json; extras and marks complete" (exit 0).
+
 ## [0.14.2] — 2026-12-14 — final-review fixes in get-haiggoh-open-window
 
 ### Fixed — two defects in the spawn-kit opener (final cross-repo review, 2026-12-14)

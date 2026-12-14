@@ -8,7 +8,7 @@
     {
       "name": "claude-code-desktop-sync",
       "source": { "source": "url", "url": "https://github.com/haiggoh/claude-code-desktop-sync.git" },
-      "description": "Two-way syncs stdio MCP servers between Claude Code and Claude Desktop at session start, rewriting launchers like npx to absolute paths for Desktop. HTTP or header-auth servers that cannot live in Desktop's config are reported with the exact manual step. One-sided changes propagate; conflicts are held and reported, never overwritten. Backs up before writing; a bundled skill offers on-demand sync.",
+      "description": "Two-way syncs stdio MCP servers between Claude Code and Claude Desktop at session start, rewriting launchers like npx to absolute paths for Desktop. HTTP or header-auth servers that cannot live in Desktop's config are reported with the exact manual step. One-sided changes propagate; conflicts are held and reported, never overwritten. Backs up before writing; a bundled skill offers on-demand sync. Works with the standard and third-party (3P) Desktop builds. On-demand loading: tag servers with \"x-cds-profile\" and switch profiles, or scope servers per project with .mcp.json.",
       "category": "productivity",
       "tags": ["mcp", "sync", "claude-desktop", "configuration"]
     },
@@ -29,7 +29,7 @@
     {
       "name": "check-code",
       "source": { "source": "url", "url": "https://github.com/haiggoh/check-code.git" },
-      "description": "\ud83e\ude7b\ud83d\udd2c After each edit, checks just the lines Claude changed for bugs, style slips and risky patterns, using the code-checking tools you already have (ruff, shellcheck, biome and more), and hands any problems straight back so they get fixed in the same turn. Your repo's own settings are respected, an edit is never blocked, and a clean edit costs nothing. Five built-in checks need no tools at all.",
+      "description": "\ud83e\ude7b\ud83d\udd2c After each edit, checks just the lines Claude changed for bugs, style slips and risky patterns, using the code-checking tools you already have (ruff, shellcheck, biome and more), and hands any problems straight back so they get fixed in the same turn. Your repo's own settings are respected, an edit is never blocked, and a clean edit costs nothing. Nine built-in checks need no tools at all.",
       "category": "productivity",
       "tags": ["hook", "lint", "code-quality", "ruff", "shellcheck"]
     },
@@ -71,7 +71,7 @@
     {
       "name": "run-to-completion",
       "source": { "source": "url", "url": "https://github.com/haiggoh/run-to-completion.git" },
-      "description": "\ud83c\udfc3 Runs a queue of open work to completion unattended and ships each finished change all the way out: triage into do-now / heavy / gated, execute without stopping between items, ship through an integrated tool that merges, tags, releases and checks the installed copy, and close out with a gated list of what was left and why. Includes an autopilot orchestrator, an attended blocker-clearing pass, and the /ship and /ship-config skills for single-repo attended ships and their rtc-ship.json config.",
+      "description": "\ud83c\udfc3 Runs a queue of open work to completion unattended and ships each finished change all the way out: triage into do-now / heavy / gated, execute without stopping between items, ship through an integrated tool that merges, tags, releases and checks the installed copy, and close out with a gated list of what was left and why. Includes an autopilot orchestrator, an attended blocker-clearing pass, the /ship and /ship-config skills for single-repo attended ships and their rtc-ship.json config, and real Terminal windows with a verified outcome (run-in-terminal, launch-claude-session) for steps that need a human at a TTY or a new interactive Claude session.",
       "category": "productivity",
       "tags": ["skill", "hook", "behavior", "autonomy", "planning", "execution", "workflow"]
     },
@@ -106,14 +106,14 @@
     {
       "name": "lasting-plans",
       "source": { "source": "url", "url": "https://github.com/haiggoh/lasting-plans.git" },
-      "description": "📜 Plans that last — kept safe AND made dependable: keeps every Claude Code plan and playbook in local, Git-versioned archives (~/Claude-plans, ~/Claude-playbooks), out of reach of the cleanup that deletes old plans; and hardens the plans themselves with plan-airtight, the execution-safety layer (authority matrix, forced Phase 0 preflight, receipts with known-bad checks, side-effect classification, adversarial review) for any plan another executor will run. Imports existing files, watches for changes on macOS, keeps the archive copy when a source disappears, and records creation dates, Finder tags and labels. A CLI searches, shows history and restores; a remote backup is optional.",
+      "description": "📜 Keeps every Claude Code plan and playbook in one local, Git-versioned archive (~/Claude-plans) that mirrors the plans folder, out of reach of the cleanup that deletes old plans. Background auto-repair fixes routine problems without asking; the banner speaks only when it could not. A CLI searches, shows history and restores; a remote backup is optional.",
       "category": "productivity",
       "tags": ["plans", "playbooks", "backup", "git", "retention", "launchd"]
     },
     {
       "name": "watch-your-step",
       "source": { "source": "url", "url": "https://github.com/haiggoh/watch-your-step.git" },
-      "description": "🛘🥾 A PreToolUse hook that checks each command before it runs. Silent-corruption traps — backticks in double quotes, commits with conflict markers, discarded uncommitted work, unrecoverable branch deletions — are blocked with the exact fix; risky habits like git add -A only warn. A git-level guard also refuses unrecoverable branch deletions by any route. Override a rule once: # wys:allow <rule>.",
+      "description": "🛘🥾 A PreToolUse hook that checks each command before it runs. Silent-corruption traps — backticks in double quotes, commits with conflict markers, discarded uncommitted work, unrecoverable branch deletions, force-pushing over a published branch — are blocked with the exact fix; risky habits like git add -A only warn. A git-level guard also refuses unrecoverable branch deletions and non-fast-forward updates of published branches by any route. Override a rule once: # wys:allow <rule>.",
       "category": "productivity",
       "tags": ["hook", "pretooluse", "shell", "zsh", "safety", "lint"]
     },
