@@ -2,7 +2,37 @@
 
 ## [0.13.7] — 2026-12-14 — floor doors: every entry works or fails with one root-free reason at the base floor
 
-- (release notes go here)
+### Added
+- **`bin/gh-door`** (POSIX sh, vendored `lib/door` kit from run-to-completion 1.17.4, `bin/door-kit`
+  drift gate): the one door in front of every entry — hardened symlink chase (readlink with a
+  builtin `ls -l` fallback, hop cap), a broken install prints `needs door-kit:` (REASON, never a
+  crash), and `door_need_python 3.9` runs FIRST so Apple's `/usr/bin/python3` shim is never
+  executed. The hook mode prints ONE reason once per session on stdout and exits 0 — a SessionStart
+  hook never breaks a session; the CLI prints ONE reason on stderr and exits 1.
+- **Floor tests**: `tests/test_doors.sh` (10 base-floor probes: hook + four doors + via-symlink +
+  broken-install + bare-relative-link + generated-shim-via-door + shim-not-installed) and
+  `tests/test_doors.py` (11 checks incl. the routing pin and the never-downloads stub-curl spawn
+  seam); both wired into `rtc-ship.json`'s `test_cmd` and the floor gates
+  (`python_floor 3.9`, `shell_floor 3.2`).
+- **README `## Requirements and floor`** — the feature/needs/on-the-floor/root-free-route table.
+
+### Changed
+- Every user-facing entry routes through the door: `hooks/check-installed.py` via
+  `sh gh-door --hook`, and the four extensionless commands `get-haiggoh`, `-menu`,
+  `-open-window`, `-tui` are now sh wrappers on `gh-door`; the Python entries moved to
+  `bin/get-haiggoh-{main,menu,open-window,tui}.py` (`bin/get-haiggoh.py` stays the CLI entry).
+- The generated `~/.local/bin` PATH shims no longer need python3: they skip `/usr/bin/python3`
+  while `xcode-select -p` fails and otherwise resolve the installed plugin with a pure-sh cache
+  scan (`ls -v` + `test -x`); the not-installed line is `needs plugin: …` so it reads REASON,
+  never CRASH 127.
+- The portable package ships the door and the kit (`scripts/gh-door`, `lib/door/`,
+  TRANSFORM_VERSION 2) so the portable hook is floor-safe too.
+
+### Fixed
+- On an untouched Mac (no Command Line Tools) every entry previously died
+  `python3: command not found`; the hook died silently. All now print ONE reason naming the
+  root-free route (`xcode-select --install`, or a one-confirmation private uv-fetched Python,
+  ~20 MB, remembered, `--reask` resets).
 
 ## [0.13.6] — 2026-12-01 — Guard: the TUI must start from the committed tree; CI runs the gate on PRs
 
