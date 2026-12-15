@@ -44,7 +44,9 @@ def _run(argv, env, stdin_text=None):
 
 
 def _tokens(problems, text, where):
-    for needle in ("needs Python >= 3.9", "xcode-select --install"):
+    # kit >= 1.17.5 words the token "needs python:" (lowercase, colon) — pin the
+    # version-bearing dependency name, not the kit's exact token casing
+    for needle in ("Python >= 3.9", "xcode-select --install"):
         if needle not in text:
             problems.append("%s must name the dependency and root-free route; missing %r "
                             "in %r" % (where, needle, text))
