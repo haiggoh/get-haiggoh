@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.14.4] — 2026-12-15 — spawn and door kits from rtc 1.17.7
+
+- `lib/spawn` and `lib/door` re-vendored from run-to-completion 1.17.7. The release gate had
+  flagged both copies stale.
+  - Spawn: a terminal window opens in the parent's own terminal app (`TERM_PROGRAM` = Apple
+    Terminal, iTerm2 or WezTerm); any other value falls back to Terminal.app and says so.
+  - Door: every refusal line now starts with `needs <dependency>:`, for example
+    `needs python:`, so each one names what is missing.
+- `tests/test_doors.py` now pins the dependency name `Python >= 3.9`, not the kit's exact
+  wording, which the new door kit changed. `portable/` rebuilt.
+
 ## [0.14.3] — 2026-12-14 — marketplace catalog: sync 5 descriptions to their repos (catalog parity)
 
 ### Fixed
