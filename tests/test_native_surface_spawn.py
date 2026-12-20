@@ -13,6 +13,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -44,7 +45,9 @@ def driver_stubs(tmp_path):
     d = tmp_path / "drivers"
     d.mkdir(exist_ok=True)
     log = tmp_path / "driver-calls.log"
-    for name in ("osascript", "open", "hc"):
+    # no hc here: since spawn kit 1.19.0 an installed, answering hc means "open a Herdr tab", so
+    # the default fence is "Herdr not installed"; Herdr cases pass their own SPAWN_HC_BIN stub
+    for name in ("osascript", "open"):
         p = d / name
         p.write_text(f'#!/bin/sh\necho "{name} $*" >> "{log}"\nexit 0\n')
         p.chmod(0o755)
@@ -78,6 +81,8 @@ def opener_env(tmp_path, sink):
 def run_openwin(tmp_path, sink, env, cwd):
     drivers, dlog = driver_stubs(tmp_path)
     env["PATH"] = f"{drivers}:{env['PATH']}"
+    if "SPAWN_HC_BIN" not in env:  # planted: a "no Herdr" run must not reach any real hc
+        assert shutil.which("hc", path=env["PATH"]) is None, "an hc is reachable in a no-Herdr fence"
     r = subprocess.run([sys.executable, str(OPENWIN)], capture_output=True, text=True,
                        env=env, cwd=str(cwd), stdin=subprocess.DEVNULL, timeout=90)
     assert r.returncode == 0, r.stderr + r.stdout
