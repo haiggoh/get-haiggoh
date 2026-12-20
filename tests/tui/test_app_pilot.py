@@ -585,7 +585,9 @@ class PilotTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp, True)
         sink, drivers, dlog = tmp / "sink.jsonl", tmp / "drivers", tmp / "driver-calls.log"
         drivers.mkdir()
-        for name in ("osascript", "open", "hc"):
+        # no hc stub: since spawn kit 1.19.0 an answering hc means "open a Herdr tab"; this case is
+        # "Herdr not installed" (PATH is /usr/bin:/bin and HOME is tmp, so no real hc is reachable)
+        for name in ("osascript", "open"):
             p = drivers / name
             p.write_text(f'#!/bin/sh\necho "{name} $*" >> "{dlog}"\nexit 0\n')
             p.chmod(0o755)
