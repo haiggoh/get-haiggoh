@@ -159,11 +159,11 @@
     "lib/door/door-uv.sh": "e8bf57a71654e61e74ffef810786cbbc12d105b8358ade85b5b03ba86a7796a8",
     "lib/door/door.sh": "11f8493f8c33e60a82f6886a9a57885e3661be9e1bf2ea4a1c807af9f4f05713",
     "lib/door/needs": "474ff562ee1a34a3563f1cc8020903cf79dce4ee19dfd9d6974de531b4cbfafa",
-    "lib/spawn/CONTRACT.md": "9552ed70507ca0dbc4139075f1a652b8ee65fa3bd06044e48770f8fe540179e4",
-    "lib/spawn/door-kit.json": "425451e195da6749e6458d889df031b24bdc93dc44943ca88e038d4a48570cb4",
+    "lib/spawn/CONTRACT.md": "55f2102db4140f7bd1b0dc6949d2e5041eb1d897f8f8389a6512732c6dbff046",
+    "lib/spawn/door-kit.json": "e57399f478a816e15300ea9493b8b3ef522c1c1d8ab43cd31a847996a271f44c",
     "lib/spawn/labels.json": "6ced0ae7753cccf912a6f3fc64153e233a39c006e3ff87f176384b6ad2465ffb",
     "lib/spawn/pretrust.py": "58915562fe9654ded9a77b3711402861747894753ab7468c688172d5006be52e",
-    "lib/spawn/spawn.sh": "168ddf6ff8e7c2630fff688a323b536a01d2aae408887ec9e84211469fe69b2a",
+    "lib/spawn/spawn.sh": "afde9f65b684362320a9bb4b6bd17f00b47780228c72fc54e7c3e58818ddf57d",
     "lib/tls/door-kit.json": "72d81d0841b62ff82f3f25bb54ee5f49c21ef2db6713884beb016d24d947ff1c",
     "lib/tls/tls_trust.py": "21bb6313e0878bf2bc167410f0be9fb7d3d90c681eda06d31dff5b03399e9aa9",
     "scripts/catalog-parity.py": "d7a4cbd43b62141ced1fea349cddb5ea26d8fd26931368db8476c102659eaacd",
@@ -180,7 +180,7 @@
     "skills/get-haiggoh/SKILL.md": "6261c313ec5e97e7010b5f14c2750bba143f0bb15186ae0fe346b6c1b0cd1a74"
   },
   "schema": "haiggoh-portable-build/1",
-  "source_commit": "ba7c1f7766cbc1263110605e47858c3f45ff7cc1",
+  "source_commit": "f5169622c0db04a39dbc81f464a92d7ea66d0567",
   "source_repo": "haiggoh/get-haiggoh",
   "transform_version": "2"
 }
