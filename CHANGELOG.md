@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.14.6] — 2026-12-21 — fix: run-to-completion listing says /ship-it
+
+### Fixed — the run-to-completion catalog entry still advertised `/ship`
+
+- run-to-completion 1.18.0 renamed its ship skill to `ship-it`, because Claude Code's built-in
+  `/ship` (push a PR, review it, watch it) took the name. The marketplace copy of rtc's
+  description still said "the /ship and /ship-config skills", pointing users at the built-in.
+  It is now synced verbatim from rtc's `plugin.json`; `bin/catalog-parity.py` reports the
+  run-to-completion entry as matching again.
+
 ## [0.14.5] — 2026-12-20 — chore: spawn kit re-vendored to rtc 1.19.1
 
 ### Changed — vendored spawn kit updated to run-to-completion 1.19.1
